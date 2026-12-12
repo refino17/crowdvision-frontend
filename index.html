@@ -13,6 +13,19 @@
       name="description"
       content="CrowdVision AI is a real-time crowd safety intelligence and CCTV monitoring command platform."
     />
+    <script>
+      (() => {
+        const selection = new URLSearchParams(location.search).get('landing');
+        if (location.pathname !== '/' || selection === '0') return;
+        const poster = document.createElement('link');
+        poster.rel = 'preload';
+        poster.as = 'image';
+        poster.imageSrcset = '/landing/city-diagonal-small.webp 640w, /landing/city-diagonal.webp 1019w';
+        poster.imageSizes = '(max-width: 760px) 100vw, (min-width: 1500px) 55vw, 53vw';
+        poster.fetchPriority = 'high';
+        document.head.append(poster);
+      })();
+    </script>
     <title>CrowdVision AI | Real-Time Crowd Safety Intelligence</title>
   </head>
   <body>

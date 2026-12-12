@@ -1,278 +1,130 @@
-import { useEffect, useMemo, useState } from "react";
-import Badge from "../components/common/Badge";
-import SectionHead from "../components/common/SectionHead";
+import { useMemo, useState } from "react";
+import PageHeader from "../components/common/PageHeader";
+import Status from "../components/common/Status";
+import Feedback from "../components/common/Feedback";
+import RecordTable from "../components/operations/RecordTable";
+import DetailList from "../components/operations/DetailList";
 import { API_BASE_URL } from "../config/constants";
+import { configurationLabel, recordFeedback, recordTime, recordTone, recordValue } from "../utils/records";
+import useRecordRequest from "../utils/useRecordRequest";
+import "../styles/workspace/records.css";
 
-const CATEGORY_LABELS = {
-  all: "All Categories",
-  engine: "Engine",
-  camera_source: "Camera Source",
-  camera_network: "Camera Network",
-  security: "Security",
-  telegram: "Telegram",
-  reports: "Reports",
-  system: "System",
-};
-
-const STATUS_LABELS = {
-  all: "All Statuses",
-  Info: "Info",
-  Started: "Started",
-  Stopped: "Stopped",
-  Updated: "Updated",
-  Created: "Created",
-  Deleted: "Deleted",
-  Connected: "Connected",
-  Disconnected: "Disconnected",
-  Sent: "Sent",
-  Failed: "Failed",
-  Rejected: "Rejected",
-  Viewed: "Viewed",
-};
+const initial = { category: "all", status: "all" };
+const categories = ["all", "engine", "camera_source", "camera_network", "security", "telegram", "reports", "system"];
+const statuses = ["all", "Info", "Started", "Stopped", "Updated", "Created", "Deleted", "Connected", "Disconnected", "Sent", "Failed", "Rejected", "Viewed"];
 
 function prettyCategory(value) {
-  return CATEGORY_LABELS[value] || String(value || "System").replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+  return value ? value.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()) : recordValue(value);
 }
 
-function statusTone(status, severity) {
-  const statusText = String(status || "").toLowerCase();
-  const severityText = String(severity || "").toLowerCase();
+const columns = [
+  { key: "time", label: "Recorded time", format: recordTime },
+  { key: "actor", label: "Actor" },
+  { key: "action", label: "Action" },
+  { key: "category", label: "Category", format: prettyCategory },
+  { key: "source", label: "Source" },
+  { key: "status", label: "Outcome", render: (value, row) => <Status label={recordValue(value)} tone={recordTone("audit", row.severity)} /> },
+  { key: "details", label: "Details" },
+];
 
-  if (["rejected", "failed", "blocked"].includes(statusText) || ["critical", "danger"].includes(severityText)) {
-    return "critical";
-  }
-
-  if (["warning", "high"].includes(severityText)) {
-    return "warning";
-  }
-
-  if (["started", "connected", "created", "sent", "updated", "viewed"].includes(statusText)) {
-    return "running";
-  }
-
-  return "normal";
-}
-
-function safeNumber(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : 0;
+async function requestAudit(query, signal) {
+  const params = new URLSearchParams({ limit: "250", ...query });
+  const read = (path) => fetch(`${API_BASE_URL}/api/${path}`, { signal });
+  const [logs, access, delivery] = await Promise.all([
+    read(`audit/logs?${params}`), read("security/status"), read("telegram/status"),
+  ]);
+  if (!logs.ok) throw new Error("Audit records unavailable");
+  const [result, security, telegram] = await Promise.all([
+    logs.json(),
+    access.ok ? access.json() : null,
+    delivery.ok ? delivery.json() : null,
+  ]);
+  return { ...result, query, security, telegram: telegram ?? security?.telegram ?? null };
 }
 
 export default function AuditPage() {
-  const [logs, setLogs] = useState([]);
-  const [summary, setSummary] = useState(null);
-  const [security, setSecurity] = useState(null);
-  const [telegram, setTelegram] = useState(null);
-  const [category, setCategory] = useState("all");
-  const [status, setStatus] = useState("all");
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
+  const [filters, setFilters] = useState(initial);
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState(null);
+  const request = useRecordRequest(requestAudit, initial, 20000);
+  const { data } = request;
+  const rows = data?.logs;
+  const { security, telegram, summary } = data ?? {};
+  const previousScope = data && (data.query.category !== filters.category || data.query.status !== filters.status);
+  const options = useMemo(() => ({
+    categories: [...new Set([...categories, filters.category, ...(rows ?? []).map((item) => item.category).filter(Boolean)])],
+    statuses: [...new Set([...statuses, filters.status, ...(rows ?? []).map((item) => item.status).filter(Boolean)])],
+  }), [rows, filters]);
+  const feedback = recordFeedback({ loading: request.loading, failed: request.failed, loaded: rows?.length, visible: rows?.length ?? 0,
+    filtered: filters.category !== "all" || filters.status !== "all", name: "audit records" });
 
-  async function fetchAuditData(nextCategory = category, nextStatus = status) {
-    try {
-      setLoading(true);
-      setMessage("");
-
-      const [logsRes, securityRes, telegramRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/audit/logs?limit=250&category=${encodeURIComponent(nextCategory)}&status=${encodeURIComponent(nextStatus)}`),
-        fetch(`${API_BASE_URL}/api/security/status`),
-        fetch(`${API_BASE_URL}/api/telegram/status`),
-      ]);
-
-      if (!logsRes.ok) throw new Error(`Audit request failed: ${logsRes.status}`);
-
-      const logsData = await logsRes.json();
-      const securityData = securityRes.ok ? await securityRes.json() : null;
-      const telegramData = telegramRes.ok ? await telegramRes.json() : null;
-
-      setLogs(logsData.logs || []);
-      setSummary(logsData.summary || null);
-      setSecurity(securityData || null);
-      setTelegram(telegramData || securityData?.telegram || null);
-    } catch (error) {
-      console.error(error);
-      setMessage("Unable to load audit information.");
-    } finally {
-      setLoading(false);
-    }
+  function filter(field, value) {
+    const next = { ...filters, [field]: value };
+    setFilters(next);
+    request.refresh(next);
   }
 
   async function sendTelegramTest() {
+    setSending(true);
+    setMessage(null);
     try {
-      setMessage("Sending Telegram test alert...");
       const response = await fetch(`${API_BASE_URL}/api/telegram/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: "CrowdVision Telegram Test",
-          message: "Telegram alert delivery has been verified from the Audit Center.",
-          severity: "warning",
-        }),
+        body: JSON.stringify({ title: "CrowdVision Telegram Test", message: "Telegram alert delivery has been verified from the Audit Center.", severity: "warning" }),
       });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || data.message || `Telegram test failed: ${response.status}`);
-
-      setMessage("Telegram test alert sent successfully.");
-      fetchAuditData();
-    } catch (error) {
-      console.error(error);
-      setMessage(error.message || "Unable to send Telegram test alert.");
-      fetchAuditData();
+      setMessage(response.ok ? { text: "Telegram test alert sent successfully." } : { tone: "critical", text: "Unable to send Telegram test alert." });
+    } catch {
+      setMessage({ tone: "critical", text: "Unable to send Telegram test alert." });
+    } finally {
+      setSending(false);
+      request.refresh();
     }
   }
 
-  useEffect(() => {
-    fetchAuditData();
-    const interval = setInterval(() => fetchAuditData(), 20000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function updateCategory(value) {
-    setCategory(value);
-    fetchAuditData(value, status);
-  }
-
-  function updateStatus(value) {
-    setStatus(value);
-    fetchAuditData(category, value);
-  }
-
-  const categoryOptions = useMemo(() => {
-    const dynamic = new Set(["all", "engine", "camera_source", "camera_network", "security", "telegram", "reports", "system"]);
-    logs.forEach((item) => dynamic.add(item.category));
-    return Array.from(dynamic).filter(Boolean);
-  }, [logs]);
-
-  const statusOptions = useMemo(() => {
-    const dynamic = new Set(["all", "Info", "Started", "Stopped", "Updated", "Created", "Deleted", "Connected", "Disconnected", "Sent", "Failed", "Rejected", "Viewed"]);
-    logs.forEach((item) => dynamic.add(item.status));
-    return Array.from(dynamic).filter(Boolean);
-  }, [logs]);
-
-  const totalRecords = safeNumber(summary?.total_records || logs.length);
-  const warningCount = safeNumber(summary?.warnings);
-  const rejectionCount = safeNumber(summary?.rejections);
-  const latestAction = summary?.latest_action || "None";
-
   return (
-    <>
-      <section className="page-title-panel audit-hero-panel">
-        <p className="section-kicker">Security Governance</p>
-        <h1>Audit Center</h1>
-        <p>Track operator actions, security events, remote camera access, Telegram alert delivery, and system changes from one professional activity log.</p>
-      </section>
-
-      <section className="cards-grid audit-summary-grid">
-        <div className="card"><span>Audit Records</span><strong>{totalRecords}</strong></div>
-        <div className="card warning"><span>Warnings</span><strong>{warningCount}</strong></div>
-        <div className="card danger"><span>Rejected / Failed</span><strong>{rejectionCount}</strong></div>
-        <div className="card"><span>Latest Action</span><strong>{latestAction}</strong></div>
-      </section>
-
-      <section className="audit-security-grid">
-        <article className="panel audit-security-card">
-          <SectionHead
-            kicker="Remote Camera Security"
-            title="Access Key Protection"
-            badge={<Badge value={security?.edge_api_key_enabled ? "Protected" : "Demo Mode"} type={security?.edge_api_key_enabled ? "running" : "warning"} />}
-          />
-          <div className="audit-detail-list">
-            <p><span>Remote Camera Key</span><strong>{security?.edge_api_key_enabled ? "Enabled" : "Not configured"}</strong></p>
-            <p><span>Header</span><strong>{security?.edge_security_header || "X-CrowdVision-Edge-Key"}</strong></p>
-            <p><span>Stored Value</span><strong>{security?.edge_api_key || "Not configured"}</strong></p>
-            <p><span>Storage Mode</span><strong>{security?.storage_mode || "File-based now"}</strong></p>
-          </div>
-          <div className="audit-note-box">
-            {security?.edge_api_key_enabled
-              ? "Remote camera workers must send the correct security key before telemetry or previews are accepted."
-              : "Remote camera security is currently in demo mode. Add CROWDVISION_EDGE_API_KEY to .env to protect remote camera access."}
-          </div>
-        </article>
-
-        <article className="panel audit-security-card">
-          <SectionHead
-            kicker="Telegram Alerts"
-            title="Notification Delivery"
-            badge={<Badge value={telegram?.configured ? "Configured" : "Not Configured"} type={telegram?.configured ? "running" : "stopped"} />}
-          />
-          <div className="audit-detail-list">
-            <p><span>Alerts</span><strong>{telegram?.enabled ? "Enabled" : "Disabled"}</strong></p>
-            <p><span>Bot Token</span><strong>{telegram?.bot_token || "Not configured"}</strong></p>
-            <p><span>Chat ID</span><strong>{telegram?.chat_id || "Not configured"}</strong></p>
-            <p><span>Minimum Severity</span><strong>{telegram?.min_severity || "warning"}</strong></p>
-          </div>
-          <div className="audit-actions-row">
-            <button type="button" onClick={sendTelegramTest} disabled={!telegram?.configured}>Send Test Alert</button>
-            <button type="button" className="btn-secondary" onClick={() => fetchAuditData()}>Refresh Audit</button>
-          </div>
-          {!telegram?.configured && <div className="audit-note-box warning">Set TELEGRAM_ALERTS_ENABLED, TELEGRAM_BOT_TOKEN, and TELEGRAM_CHAT_ID inside your .env file before sending alerts.</div>}
-        </article>
-      </section>
-
-      <section className="panel audit-log-panel">
-        <SectionHead
-          kicker="Operator Activity"
-          title="Security Audit Log"
-          badge={<Badge value={loading ? "Loading" : `${logs.length} Records`} type="running" />}
-        />
-
-        <div className="audit-filter-bar">
-          <label>
-            <span>Category</span>
-            <select value={category} onChange={(event) => updateCategory(event.target.value)}>
-              {categoryOptions.map((option) => <option key={option} value={option}>{prettyCategory(option)}</option>)}
-            </select>
-          </label>
-
-          <label>
-            <span>Status</span>
-            <select value={status} onChange={(event) => updateStatus(event.target.value)}>
-              {statusOptions.map((option) => <option key={option} value={option}>{STATUS_LABELS[option] || option}</option>)}
-            </select>
-          </label>
-
-          <button type="button" className="btn-secondary" onClick={() => fetchAuditData()}>Refresh</button>
-        </div>
-
-        {message && <div className="audit-message">{message}</div>}
-
-        <div className="audit-table-wrap">
-          <table className="audit-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Actor</th>
-                <th>Action</th>
-                <th>Category</th>
-                <th>Source</th>
-                <th>Status</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.length === 0 && (
-                <tr>
-                  <td colSpan="7" className="audit-empty">No audit records found for this filter.</td>
-                </tr>
-              )}
-
-              {logs.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.time}</td>
-                  <td>{item.actor}</td>
-                  <td><strong>{item.action}</strong></td>
-                  <td>{prettyCategory(item.category)}</td>
-                  <td>{item.source}</td>
-                  <td><Badge value={item.status} type={statusTone(item.status, item.severity)} /></td>
-                  <td>{item.details}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
+    <div className="record-page record-audit">
+      <PageHeader page="audit">Review operational activity, remote access configuration and notification delivery.</PageHeader>
+      <RecordTable title="Operational audit records" columns={columns} rows={rows ?? []} rowKey={(row) => row.id}
+        refreshing={request.loading} onRefresh={() => request.refresh()} feedback={feedback}
+        scope={previousScope ? "Showing the last retrieved filters while the current selection is unavailable."
+          : summary ? `${summary.total_records} returned · ${summary.warnings} warnings · ${summary.rejections} failed, blocked or rejected · up to 250 filtered records`
+          : "Up to 250 filtered records · timestamps as reported"}
+        detailFields={[{ key: "severity", label: "Recorded severity" }]}
+        filters={<div className="record-filters">
+          <label>Action category<select value={filters.category} onChange={(event) => filter("category", event.target.value)}>
+            {options.categories.map((category) => <option value={category} key={category}>{category === "all" ? "All categories" : prettyCategory(category)}</option>)}
+          </select></label>
+          <label>Recorded outcome<select value={filters.status} onChange={(event) => filter("status", event.target.value)}>
+            {options.statuses.map((status) => <option value={status} key={status}>{status === "all" ? "All outcomes" : status}</option>)}
+          </select></label>
+        </div>} />
+      <div className="record-config">
+        <section className="panel">
+          <h2>Access configuration</h2>
+          <p className="record-scope">Remote camera authorization settings reported by the service.</p>
+          <DetailList entries={[
+            ["Remote camera key", security ? security.edge_api_key_enabled ? "Enabled" : "Not configured" : "Unavailable"],
+            ["Header", security?.edge_security_header],
+            ["Stored value", configurationLabel(security?.edge_api_key, security)],
+            ["Storage mode", security?.storage_mode],
+          ]} />
+        </section>
+        <section className="panel">
+          <h2>Delivery configuration</h2>
+          <p className="record-scope">Telegram configuration values are hidden in this view.</p>
+          <DetailList entries={[
+            ["Alerts", telegram ? telegram.enabled ? "Enabled" : "Disabled" : "Unavailable"],
+            ["Bot token", configurationLabel(telegram?.bot_token, telegram)],
+            ["Chat identifier", configurationLabel(telegram?.chat_id, telegram)],
+            ["Minimum severity", telegram?.min_severity],
+          ]} />
+          <button type="button" className="ws-button" onClick={sendTelegramTest} disabled={!telegram?.configured || request.failed || sending}>
+            {sending ? "Sending…" : "Send test alert"}
+          </button>
+          {message && <div role="status"><Feedback tone={message.tone}>{message.text}</Feedback></div>}
+        </section>
+      </div>
+    </div>
   );
 }

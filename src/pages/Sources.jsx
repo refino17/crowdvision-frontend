@@ -1,39 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import Badge from "../components/common/Badge";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import PageHeader from "../components/common/PageHeader";
 import SectionHead from "../components/common/SectionHead";
-import { VIDEO_STREAM_URL } from "../config/constants";
+import Status from "../components/common/Status";
+import Feedback from "../components/common/Feedback";
+import StatCard from "../components/common/StatCard";
+import DetailList from "../components/operations/DetailList";
+import OperationDialog from "../components/operations/OperationDialog";
+import RemotePreview from "../components/operations/RemotePreview";
+import { API_BASE_URL } from "../config/constants";
 import { formatSourceLabel } from "../utils/display";
-import "../styles/edge-workers-v40.css";
+import { hasFrame, isInternalTestCamera, remoteConnection } from "../utils/operations";
+import "../styles/workspace/operations.css";
 
-const API_BASE_URL = VIDEO_STREAM_URL.replace("/api/video-feed", "");
 const CAMERA_REFRESH_MS = 5000;
 const CAMERA_PREVIEW_REFRESH_MS = 1000;
 
-function numberValue(value, fallback = 0) {
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? numericValue : fallback;
-}
-
-function formatAge(seconds) {
-  const value = numberValue(seconds, 0);
-
-  if (value < 1) return "Just now";
+function formatAge(value) {
+  if (!hasFrame(value)) return "Unknown";
+  if (value < 1) return "Less than a second ago";
   if (value < 60) return `${Math.round(value)}s ago`;
   if (value < 3600) return `${Math.round(value / 60)}m ago`;
-
   return `${Math.round(value / 3600)}h ago`;
-}
-
-function buildCameraPreviewUrl(previewUrl, previewTick) {
-  if (!previewUrl) return "";
-
-  const absoluteUrl = previewUrl.startsWith("http")
-    ? previewUrl
-    : `${API_BASE_URL}${previewUrl}`;
-
-  const separator = absoluteUrl.includes("?") ? "&" : "?";
-  return `${absoluteUrl}${separator}v=${previewTick}`;
 }
 
 function operatorCameraLabel(worker) {
@@ -44,29 +32,6 @@ function operatorCameraLabel(worker) {
   }
 
   return "Remote Camera";
-}
-
-function connectionLabel(worker) {
-  if (worker?.online) return "Connected";
-  if (worker?.process_running) return "Connecting";
-  return "Offline";
-}
-
-function connectionTone(worker) {
-  return worker?.online || worker?.process_running ? "online" : "offline";
-}
-
-function analysisLabel(worker) {
-  return worker?.metadata?.detect_enabled ? "AI Analysis" : "Status Only";
-}
-
-function analysisStatus(worker) {
-  if (!worker?.metadata?.detect_enabled) return "Standard";
-  return worker?.online ? "Active" : "Enabled";
-}
-
-function privacyLabel() {
-  return "Anonymous Monitoring";
 }
 
 function operatorCameraMessage(camera) {
@@ -95,15 +60,6 @@ function operatorCameraMessage(camera) {
 
   return text;
 }
-
-function isInternalTestCamera(worker) {
-  const id = String(worker?.edge_id || "").toLowerCase();
-  const name = String(worker?.name || "").toLowerCase();
-  const source = String(worker?.source || "").toLowerCase();
-
-  return id === "manual_test" || name === "manual test" || source === "test";
-}
-
 
 const LEGACY_MAIN_SOURCE_KEYS = new Set(["webcam", "crowd_video"]);
 
@@ -175,129 +131,34 @@ function operatorMainSources(profiles = [], activeProfile = "") {
   });
 }
 
-function EdgeBadge({ value, tone = "default" }) {
-  return <span className={`edge-badge tone-${tone}`}>{value}</span>;
-}
-
-function EdgeMetric({ label, value, tone = "default" }) {
+function RemoteCameraCard({ camera, busyAction, onStopCamera, onOpenPreview, previewTick, stale }) {
+  const [label, tone] = stale ? ["Status unknown", "neutral"] : remoteConnection(camera);
+  const health = camera.camera_health;
+  const live = !stale && camera.online === true;
   return (
-    <div className={`edge-metric tone-${tone}`}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function RemoteCameraCard({ camera, busyAction = "", onStopCamera, onOpenPreview, previewTick }) {
-  const online = Boolean(camera?.online);
-  const processRunning = Boolean(camera?.process_running);
-  const managedByDashboard = Boolean(camera?.managed_by_api);
-  const cameraHealth = camera?.camera_health || {};
-  const tamperDetected = Boolean(cameraHealth?.tamper_detected);
-  const densityTone = String(camera?.density || "unknown").toLowerCase();
-  const cameraId = camera?.edge_id || "remote_camera";
-  const stopBusy = busyAction === `stop:${cameraId}`;
-  const previewSrc = buildCameraPreviewUrl(camera?.preview_url, previewTick);
-  const previewLive = Boolean(camera?.preview_live && online);
-  const cameraSignal = tamperDetected && online
-    ? cameraHealth?.tamper_type || "Warning"
-    : cameraHealth?.signal_quality || camera?.health || "Waiting";
-  const peopleLabel = online ? "People Detected" : "Last Detected";
-  const crowdLabel = online ? "Crowd Level" : "Last Crowd Level";
-  const signalLabel = online ? "Camera Signal" : "Last Camera Signal";
-
-  return (
-    <article className={`edge-worker-card ${online ? "online" : "offline"} ${processRunning ? "process-running" : ""} ${tamperDetected && online ? "tamper" : ""}`}>
-      <div className="edge-worker-card-head">
-        <div>
-          <p>{operatorCameraLabel(camera)}</p>
-          <h3>{camera?.name || "Remote Camera"}</h3>
-        </div>
-
-        <div className="edge-worker-badges">
-          <EdgeBadge value={connectionLabel(camera)} tone={connectionTone(camera)} />
-          <EdgeBadge value={analysisLabel(camera)} tone={camera?.metadata?.detect_enabled ? "ai" : "default"} />
-        </div>
+    <article className="ops-source-record">
+      <div className="ops-row-head">
+        <div><p className="ops-meta">{operatorCameraLabel(camera)}</p><h3>{camera.name || "Remote camera"}</h3></div>
+        <Status label={label} tone={tone} />
       </div>
-
-      <button
-        type="button"
-        className={`edge-preview-shell ${previewLive ? "is-live" : "is-last-frame"}`}
-        onClick={() => previewSrc && onOpenPreview(camera)}
-        disabled={!previewSrc}
-        title={previewSrc ? "Open larger camera view" : "Waiting for camera preview"}
-      >
-        {previewSrc ? (
-          <img
-            src={previewSrc}
-            alt={`${camera?.name || "Remote camera"} preview`}
-            className="edge-preview-image"
-            loading="eager"
-            decoding="async"
-          />
-        ) : (
-          <div className="edge-preview-placeholder">
-            <strong>{processRunning ? "Connecting Camera" : "No Live View Available"}</strong>
-            <span>{processRunning ? "The live view should appear in a few seconds." : "Start this camera to receive live images."}</span>
-          </div>
-        )}
-
-        <div className="edge-preview-status">
-          <span className={previewLive ? "edge-preview-dot live" : "edge-preview-dot"} />
-          <strong>{previewLive ? "Live Camera" : previewSrc ? "Last Camera Image" : "Waiting for Camera"}</strong>
-        </div>
-
-        {previewSrc && <span className="edge-preview-open-label">View</span>}
-      </button>
-
-      <div className="edge-worker-source-row">
-        <span>Camera Source</span>
-        <strong>{formatSourceLabel(camera?.source_type || camera?.source || "Remote Camera")}</strong>
-      </div>
-
-      <div className="edge-worker-grid">
-        <EdgeMetric label={peopleLabel} value={camera?.people ?? camera?.total_people ?? 0} tone="green" />
-        <EdgeMetric label={crowdLabel} value={camera?.density || "Unknown"} tone={densityTone} />
-        <EdgeMetric label="Camera Status" value={connectionLabel(camera)} tone={online ? "green" : processRunning ? "yellow" : "default"} />
-        <EdgeMetric label="AI Analysis" value={analysisStatus(camera)} tone={camera?.metadata?.detect_enabled ? "purple" : "default"} />
-      </div>
-
-      <div className="edge-worker-integrity">
-        <div>
-          <span>{signalLabel}</span>
-          <strong>{cameraSignal}</strong>
-        </div>
-        <div>
-          <span>Last Update</span>
-          <strong>{formatAge(camera?.age_seconds)}</strong>
-        </div>
-      </div>
-
-      <div className="edge-worker-message">
-        {operatorCameraMessage(camera)}
-      </div>
-
-      <div className="edge-worker-footer">
-        <span>Live View: <strong>{camera?.preview_available ? (previewLive ? "Available" : "Last Image") : "Waiting"}</strong></span>
-        <span>Privacy: <strong>{privacyLabel()}</strong></span>
-      </div>
-
-      <div className="edge-worker-control-row">
-        <button
-          type="button"
-          className="edge-danger-button"
-          onClick={() => onStopCamera(cameraId)}
-          disabled={stopBusy || !managedByDashboard || !processRunning}
-          title={!managedByDashboard ? "This camera is managed from its connected device" : "Stop this camera connection"}
-        >
-          {stopBusy
-            ? "Stopping..."
-            : managedByDashboard
-              ? processRunning
-                ? "Stop Camera"
-                : "Camera Offline"
-              : "Managed Remotely"}
+      <RemotePreview url={camera.preview_url} live={live && camera.preview_live} tick={previewTick} />
+      <DetailList entries={[
+        ["Source type", formatSourceLabel(camera.source_type || "Remote camera")],
+        [live ? "People detected" : "Last reported people", camera.people ?? camera.total_people],
+        [live ? "Crowd level" : "Last reported crowd level", camera.density],
+        ["Analysis", camera.metadata?.detect_enabled ? live ? "Active" : "Configured" : "Status only"],
+        [live ? "Signal" : "Last reported signal", health?.tamper_detected ? health.tamper_type ?? "Warning" : health?.signal_quality ?? camera.health],
+        ["Record age at sync", formatAge(camera.age_seconds)], ["Privacy", "Anonymous monitoring"],
+      ]} />
+      <p className="ops-meta">{operatorCameraMessage(camera)}</p>
+      <div className="ops-actions">
+        <button type="button" className="ws-button" disabled={!camera.preview_url} onClick={(event) => onOpenPreview(camera, event.currentTarget)}>
+          {camera.preview_url ? "Open preview" : "Preview unavailable"}
         </button>
+        {camera.managed_by_api ? <button type="button" className="ws-button" data-variant="danger"
+          disabled={stale || !camera.process_running || !camera.edge_id || Boolean(busyAction)}
+          onClick={() => onStopCamera(camera.edge_id)}>{busyAction === `stop:${camera.edge_id}` ? "Stopping…" : "Stop camera"}</button>
+          : <Status label="Managed remotely" />}
       </div>
     </article>
   );
@@ -311,44 +172,47 @@ function RemoteCameraNetwork({ fetchDashboardData }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastCameraUpdate, setLastCameraUpdate] = useState("");
-  const [operationMessage, setOperationMessage] = useState("");
+  const [operationMessage, setOperationMessage] = useState(null);
   const [busyAction, setBusyAction] = useState("");
-  const [previewTick, setPreviewTick] = useState(Date.now());
-  const [selectedCamera, setSelectedCamera] = useState(null);
+  const [previewTick, setPreviewTick] = useState(0);
+  const [preview, setPreview] = useState(null);
+  const selectedCamera = preview?.camera;
 
-  async function fetchCameraStatus() {
-    try {
-      setError("");
+  const lifecycle = useRef(null);
+  const tasks = useRef([]);
+  const [refreshing, setRefreshing] = useState(false);
 
-      const response = await fetch(`${API_BASE_URL}/api/edge/status`, {
-        cache: "no-store"
-      });
+  const fetchCameraStatus = useCallback(() => {
+    const signal = lifecycle.current?.signal;
+    if (!signal || signal.aborted) return;
+    return fetch(`${API_BASE_URL}/api/edge/status`, { cache: "no-store", signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Camera status request failed: ${response.status}`);
+        return response.json();
+      })
+      .then((result) => {
+        if (signal.aborted) return;
+        setError("");
+        setCameraStatus({ enabled: result.enabled === true, workers: Array.isArray(result.workers) ? result.workers : [] });
+        setLastCameraUpdate(new Date().toLocaleTimeString());
+      })
+      .catch(() => { if (!signal.aborted) setError("Unable to refresh remote cameras."); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+  }, []);
 
-      if (!response.ok) {
-        throw new Error(`Camera status request failed: ${response.status}`);
-      }
-
-      const data = await response.json();
-      setCameraStatus({
-        enabled: Boolean(data?.enabled ?? true),
-        workers: Array.isArray(data?.workers) ? data.workers : []
-      });
-      setLastCameraUpdate(new Date().toLocaleTimeString());
-    } catch (fetchError) {
-      console.error(fetchError);
-      setError(fetchError.message || "Unable to load remote cameras.");
-    } finally {
-      setLoading(false);
-    }
+  async function refreshCameras() {
+    setRefreshing(true);
+    try { await fetchCameraStatus(); } finally { setRefreshing(false); }
   }
 
   async function postCameraCommand(endpoint, label, body = {}) {
     setBusyAction(label);
-    setOperationMessage("");
-    setError("");
+    setOperationMessage(null);
 
+    const signal = lifecycle.current?.signal;
     try {
       const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        signal,
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -362,18 +226,18 @@ function RemoteCameraNetwork({ fetchDashboardData }) {
         throw new Error(result?.detail || result?.message || "Camera command failed");
       }
 
-      setOperationMessage(result?.message || "Camera command completed successfully.");
+      if (signal?.aborted) return;
+      setOperationMessage({ text: result?.message || "Camera command completed successfully.", tone: "neutral" });
 
-      setTimeout(fetchCameraStatus, 1200);
+      tasks.current.push(setTimeout(fetchCameraStatus, 1200));
 
       if (typeof fetchDashboardData === "function") {
-        setTimeout(fetchDashboardData, 1500);
+        tasks.current.push(setTimeout(fetchDashboardData, 1500));
       }
     } catch (commandError) {
-      console.error(commandError);
-      setError(commandError.message || "Camera command failed.");
+      if (!signal?.aborted) setOperationMessage({ text: commandError.message || "Camera command failed.", tone: "critical" });
     } finally {
-      setBusyAction("");
+      if (!signal?.aborted) setBusyAction("");
     }
   }
 
@@ -414,196 +278,83 @@ function RemoteCameraNetwork({ fetchDashboardData }) {
   }
 
   useEffect(() => {
+    const controller = new AbortController();
+    lifecycle.current = controller;
     fetchCameraStatus();
-
     const interval = setInterval(fetchCameraStatus, CAMERA_REFRESH_MS);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    const previewInterval = setInterval(() => {
-      setPreviewTick(Date.now());
-    }, CAMERA_PREVIEW_REFRESH_MS);
-
-    return () => clearInterval(previewInterval);
-  }, []);
-
-  useEffect(() => {
-    if (!selectedCamera) return undefined;
-
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        setSelectedCamera(null);
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [selectedCamera]);
+    const pending = tasks.current;
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+      pending.forEach(clearTimeout);
+      pending.length = 0;
+    };
+  }, [fetchCameraStatus]);
 
   const cameras = useMemo(() => {
     return (cameraStatus.workers || []).filter((camera) => !isInternalTestCamera(camera));
   }, [cameraStatus.workers]);
 
-  const totalCameras = cameras.length;
-  const onlineCameras = cameras.filter((camera) => Boolean(camera?.online)).length;
-  const offlineCameras = totalCameras - onlineCameras;
-  const activeCameraSessions = cameras.filter((camera) => Boolean(camera?.process_running)).length;
-  const aiEnabledCameras = cameras.filter((camera) => Boolean(camera?.metadata?.detect_enabled)).length;
-  const activeCameraAlerts = cameras.filter((camera) => Boolean(camera?.online && camera?.camera_health?.tamper_detected)).length;
+  const livePreview = !error && cameras.some((camera) => camera.online && camera.preview_live && camera.preview_url);
+  useEffect(() => {
+    if (!livePreview) return;
+    const timer = setInterval(() => setPreviewTick(Date.now()), CAMERA_PREVIEW_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [livePreview]);
 
-  const activeSelectedCamera = selectedCamera
-    ? cameras.find((camera) => camera?.edge_id === selectedCamera?.edge_id) || selectedCamera
-    : null;
-
+  const available = !loading && !error;
+  const selected = selectedCamera ? cameras.find((camera) => camera.edge_id === selectedCamera.edge_id) ?? selectedCamera : null;
+  const selectedLive = Boolean(available && selected?.online && selected?.preview_live);
+  const onlineCount = cameras.filter((camera) => camera.online === true).length;
+  const count = (value) => available ? value : "—";
   return (
-    <section className="edge-workers-section">
-      <div className="panel edge-command-panel">
-        <SectionHead
-          kicker="Connected Monitoring"
-          title="Remote Camera Network"
-          badge={<EdgeBadge value={cameraStatus.enabled ? "Network Ready" : "Unavailable"} tone={cameraStatus.enabled ? "online" : "offline"} />}
-          action={
-            <div className="edge-action-row">
-              <button
-                type="button"
-                className="edge-primary-button"
-                onClick={startDemoCamera}
-                disabled={Boolean(busyAction)}
-              >
-                {busyAction === "start-demo" ? "Starting Demo Camera..." : "Start Demo Camera"}
-              </button>
-              <button
-                type="button"
-                className="edge-secondary-button"
-                onClick={startLaptopCamera}
-                disabled={Boolean(busyAction)}
-              >
-                {busyAction === "start-webcam" ? "Starting Laptop Camera..." : "Start Laptop Camera"}
-              </button>
-              <button
-                type="button"
-                className="edge-danger-button"
-                onClick={stopAllCameras}
-                disabled={Boolean(busyAction)}
-              >
-                {busyAction === "stop-all" ? "Stopping Cameras..." : "Stop All Cameras"}
-              </button>
-              <button type="button" onClick={fetchCameraStatus} disabled={Boolean(busyAction)}>
-                Refresh Cameras
-              </button>
-              <button type="button" onClick={fetchDashboardData}>
-                Refresh Dashboard
-              </button>
-            </div>
-          }
-        />
-
-        <p className="edge-command-copy">
-          Connect approved cameras to the command center and view live crowd status, camera health, and AI safety information from one place.
-          Use the controls here to start local demonstration cameras or monitor approved connected devices.
-        </p>
-
-        <div className="edge-how-it-works">
-          <div>
-            <span>1</span>
-            <p><strong>Start a camera</strong> using the demo source or your laptop camera.</p>
-          </div>
-          <div>
-            <span>2</span>
-            <p><strong>Wait for connection</strong> while the camera prepares its live view and safety status.</p>
-          </div>
-          <div>
-            <span>3</span>
-            <p><strong>Watch live activity</strong> inside the camera card and open it for a larger view.</p>
-          </div>
-          <div>
-            <span>!</span>
-            <p><strong>One camera, one session.</strong> Do not use the laptop camera here and in Main Monitoring at the same time.</p>
-          </div>
-        </div>
-
-        <div className="edge-summary-grid">
-          <EdgeMetric label="Total Cameras" value={totalCameras} tone="cyan" />
-          <EdgeMetric label="Online Cameras" value={onlineCameras} tone="green" />
-          <EdgeMetric label="Offline Cameras" value={offlineCameras} tone="yellow" />
-          <EdgeMetric label="Active Camera Sessions" value={activeCameraSessions} tone="green" />
-          <EdgeMetric label="AI-Enabled Cameras" value={aiEnabledCameras} tone="purple" />
-          <EdgeMetric label="Active Camera Alerts" value={activeCameraAlerts} tone={activeCameraAlerts ? "critical" : "green"} />
-          <EdgeMetric label="Last Camera Update" value={lastCameraUpdate || "Waiting"} tone="default" />
-        </div>
-
-        {operationMessage && <div className="edge-status-box">{operationMessage}</div>}
-        {error && <div className="edge-error-box">{error}</div>}
-        {loading && !cameras.length && <div className="edge-empty-state">Loading connected cameras...</div>}
-
-        {!loading && cameras.length === 0 && (
-          <div className="edge-empty-state">
-            <h3>No remote cameras connected yet</h3>
-            <p>Click <strong>Start Demo Camera</strong> to see how a connected camera appears in the command center.</p>
-          </div>
-        )}
-
-        {cameras.length > 0 && (
-          <div className="edge-workers-grid">
-            {cameras.map((camera) => (
-              <RemoteCameraCard
-                camera={camera}
-                busyAction={busyAction}
-                onStopCamera={stopCamera}
-                onOpenPreview={setSelectedCamera}
-                previewTick={previewTick}
-                key={camera.edge_id || camera.name}
-              />
-            ))}
-          </div>
-        )}
+    <section className="panel ops-remote">
+      <SectionHead title="Remote sources" badge={<Status label={loading ? "Loading" : error ? "Status unavailable" : cameraStatus.enabled ? "Remote service available" : "Remote service disabled"} />} />
+      <p className="ops-meta">Remote workers report independently of the main monitoring source.</p>
+      <div className="ops-actions">
+        <button type="button" className="ws-button" onClick={refreshCameras} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh cameras"}</button>
+        <button type="button" className="ws-button" onClick={fetchDashboardData}>Refresh dashboard</button>
       </div>
-
-      {activeSelectedCamera && createPortal(
-        <div
-          className="edge-preview-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${activeSelectedCamera?.name || "Remote camera"} live view`}
-          onClick={() => setSelectedCamera(null)}
-        >
-          <div className="edge-preview-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="edge-preview-modal-head">
-              <div>
-                <p>{operatorCameraLabel(activeSelectedCamera)}</p>
-                <h2>{activeSelectedCamera?.name || "Remote Camera"}</h2>
-              </div>
-              <button type="button" className="edge-danger-button" onClick={() => setSelectedCamera(null)}>
-                Close
-              </button>
-            </div>
-
-            <div className="edge-preview-modal-stage">
-              <img
-                src={buildCameraPreviewUrl(activeSelectedCamera?.preview_url, previewTick)}
-                alt={`${activeSelectedCamera?.name || "Remote camera"} large view`}
-              />
-              <div className="edge-preview-modal-live">
-                <span className={activeSelectedCamera?.online ? "edge-preview-dot live" : "edge-preview-dot"} />
-                {activeSelectedCamera?.online ? "Live Camera" : "Last Saved Camera Image"}
-              </div>
-            </div>
-
-            <div className="edge-preview-modal-metrics">
-              <EdgeMetric label={activeSelectedCamera?.online ? "People Detected" : "Last Detected"} value={activeSelectedCamera?.people ?? 0} tone="green" />
-              <EdgeMetric label={activeSelectedCamera?.online ? "Crowd Level" : "Last Crowd Level"} value={activeSelectedCamera?.density || "Unknown"} tone={String(activeSelectedCamera?.density || "unknown").toLowerCase()} />
-              <EdgeMetric label="Camera Signal" value={activeSelectedCamera?.camera_health?.signal_quality || "Waiting"} tone="cyan" />
-              <EdgeMetric label="Last Update" value={formatAge(activeSelectedCamera?.age_seconds)} tone="default" />
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <div className="ops-metrics ops-remote-metrics">
+        <StatCard label="Registered" value={count(cameras.length)} />
+        <StatCard label="Connected" value={count(onlineCount)} />
+        <StatCard label="Offline" value={count(cameras.filter((camera) => camera.online === false).length)} />
+        <StatCard label="Worker sessions" value={count(cameras.filter((camera) => camera.process_running).length)} />
+        <StatCard label="Analysis configured" value={count(cameras.filter((camera) => camera.metadata?.detect_enabled).length)} />
+        <StatCard label="Active warnings" value={count(cameras.filter((camera) => camera.online && camera.camera_health?.tamper_detected).length)} />
+      </div>
+      {lastCameraUpdate && <p className="ops-meta">Last successful sync: {lastCameraUpdate}</p>}
+      {loading && <Feedback>Loading remote sources…</Feedback>}
+      {error && <Feedback tone="critical">{error} {cameras.length > 0 && "Showing the last retrieved records."}</Feedback>}
+      {available && cameras.length === 0 && <Feedback>No remote sources have reported.</Feedback>}
+      {cameras.length > 0 && <div className="ops-even">
+        {cameras.map((camera) => <RemoteCameraCard key={camera.edge_id || camera.name} camera={camera} onStopCamera={stopCamera}
+          onOpenPreview={(camera, trigger) => setPreview({ camera, trigger })} previewTick={previewTick} stale={!available} busyAction={busyAction} />)}
+      </div>}
+      <div className="ops-command-group">
+        <h3>Worker controls</h3>
+        <p className="ops-meta">Use the laptop camera in one monitoring session at a time.</p>
+        <div className="ops-actions">
+          <button type="button" className="ws-button" onClick={startDemoCamera} disabled={Boolean(busyAction)}>{busyAction === "start-demo" ? "Starting…" : "Start demo camera"}</button>
+          <button type="button" className="ws-button" onClick={startLaptopCamera} disabled={Boolean(busyAction)}>{busyAction === "start-webcam" ? "Starting…" : "Start laptop camera"}</button>
+          <button type="button" className="ws-button" data-variant="danger" onClick={stopAllCameras} disabled={Boolean(busyAction)}>{busyAction === "stop-all" ? "Stopping…" : "Stop all cameras"}</button>
+        </div>
+        {operationMessage && <div role="status"><Feedback tone={operationMessage.tone}>{operationMessage.text}</Feedback></div>}
+      </div>
+      {selected && <OperationDialog label={`${selected.name || "Remote camera"} preview`} onDismiss={() => setPreview(null)} returnFocus={preview.trigger}>
+        <div className="ops-row-head">
+          <div><p className="ops-meta">{operatorCameraLabel(selected)}</p><h2>{selected.name || "Remote camera"}</h2></div>
+          <button className="ws-button" type="button" data-dialog-focus onClick={() => setPreview(null)}>Close preview</button>
+        </div>
+        <RemotePreview url={selected.preview_url} live={selectedLive} tick={previewTick} />
+        <DetailList entries={[
+          [selectedLive ? "People detected" : "Last reported people", selected.people],
+          ["Crowd level", selected.density], ["Signal", selected.camera_health?.signal_quality], ["Record age at sync", formatAge(selected.age_seconds)],
+        ]} />
+      </OperationDialog>}
     </section>
   );
 }
-
 
 export default function SourcesPage({ data = {} }) {
   const {
@@ -628,6 +379,16 @@ export default function SourcesPage({ data = {} }) {
     fetchDashboardData,
   } = data;
 
+  const [busy, setBusy] = useState("");
+  const [fileSelected, setFileSelected] = useState(false);
+  const [validation, setValidation] = useState("");
+  const form = useRef(null);
+
+  async function perform(label, operation) {
+    setBusy(label);
+    try { return await operation(); } finally { setBusy(""); }
+  }
+
   const visibleCameraProfiles = useMemo(
     () => operatorMainSources(cameraProfiles, activeCameraProfile),
     [cameraProfiles, activeCameraProfile]
@@ -635,6 +396,9 @@ export default function SourcesPage({ data = {} }) {
 
   function updateSourceType(value) {
     setNewSourceType?.(value);
+    setValidation("");
+    setFileSelected(false);
+    setVideoFile?.(null);
 
     const defaultNames = {
       webcam: "Laptop Webcam",
@@ -649,174 +413,106 @@ export default function SourcesPage({ data = {} }) {
     setNewSourceName?.(defaultNames[value] || "Camera Source");
   }
 
-  const activeSourceLabel = formatSourceLabel(activeCameraProfile || "No source");
+  const type = newSourceType || "webcam";
+  const device = type === "webcam" || type === "usb_camera";
+  const upload = type === "uploaded_video";
+  const active = visibleCameraProfiles.find((profile) => profile.key === activeCameraProfile);
+  const sourceStates = data.dataStatus === "ready" ? data.cameraHealth?.cameras ?? [] : [];
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    if (upload && !fileSelected) {
+      setValidation("Choose a video file to continue.");
+      form.current?.querySelector('#source-file')?.focus();
+      return;
+    }
+    setValidation("");
+    const uploaded = await perform("add", upload ? uploadVideoSource : device ? createDeviceSource : createStreamSource);
+    if (upload && uploaded) {
+      const file = form.current?.querySelector("#source-file");
+      if (file) file.value = "";
+      setFileSelected(false);
+    }
+  }
 
   return (
-    <>
-      <section className="page-title-panel camera-network-page-title">
-        <p className="section-kicker">Camera Operations</p>
-        <h1>Camera Network</h1>
-        <p>
-          Choose the main camera for full CrowdVision analysis and manage optional remote cameras
-          that can report to the command center at the same time.
-        </p>
-      </section>
-
-      <section className="camera-architecture-guide">
-        <article className="camera-architecture-card primary">
-          <span>01</span>
-          <div>
-            <p className="section-kicker">Primary Analysis</p>
-            <h2>Main Monitoring Source</h2>
-            <p>
-              One selected camera receives the complete CrowdVision intelligence pipeline:
-              advanced detection, tracking, zones, incidents, anomalies, evidence, and reports.
-            </p>
+    <div className="ops-page">
+      <PageHeader page="sources" actions={<Link className="ws-button" to="/monitoring">Open Live Monitoring</Link>}>
+        Select a main monitoring source and manage independent remote cameras.
+      </PageHeader>
+      <div className="ops-split ops-sources">
+        <section className="panel">
+          <SectionHead title="Main source" badge={<Status label={active?.name ? `Selected: ${active.name}` : "No selection reported"} />} />
+          <p className="ops-meta">Only the selected source is used by the main monitoring engine.</p>
+          {data.dataStatus === "loading" && <Feedback>Loading configured sources…</Feedback>}
+          {data.dataStatus === "error" && <Feedback tone="critical">Source refresh failed. Availability is unknown.</Feedback>}
+          {data.dataStatus === "ready" && !visibleCameraProfiles.length && <Feedback>No configured sources.</Feedback>}
+          {profileMessage && <div role="status"><Feedback>{profileMessage}</Feedback></div>}
+          <div className="ops-stack">
+            {visibleCameraProfiles.map((profile) => {
+              const selected = profile.key === activeCameraProfile || profile.active;
+              const observed = sourceStates.find((camera) => camera.key === profile.key);
+              const availability = observed?.online === true ? ["Available", "success"]
+                : observed?.online === false && selected ? ["Unavailable", "neutral"] : ["Availability unknown", "neutral"];
+              return (
+                <article className="ops-source-record" data-selected={selected} key={profile.key}>
+                  <div className="ops-row-head">
+                    <div><p className="ops-meta">{formatSourceLabel(profile.source_type || "camera")}</p><h3>{profile.name}</h3></div>
+                    <Status label={availability[0]} tone={availability[1]} />
+                  </div>
+                  <DetailList entries={[["Monitoring zones", profile.zones], ["Selection", selected ? "Main source" : "Configured"], ["Preview", observed?.preview_url ? "Image reported in Monitoring" : "No preview reported"]]} />
+                  <div className="ops-actions">
+                    <button type="button" className="ws-button" onClick={() => perform(profile.key, () => switchCameraProfile(profile.key))}
+                      disabled={selected || Boolean(busy)}>{selected ? "Selected" : busy === profile.key ? "Selecting…" : "Use as main source"}</button>
+                    {!LEGACY_MAIN_SOURCE_KEYS.has(profile.key) && <button type="button" className="ws-button" data-variant="danger"
+                      onClick={() => perform(`remove:${profile.key}`, () => deleteSource(profile.key))}
+                      disabled={Boolean(busy)} aria-label={`Remove ${profile.name}`}>{busy === `remove:${profile.key}` ? "Removing…" : "Remove"}</button>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
-        </article>
-
-        <article className="camera-architecture-card remote">
-          <span>02</span>
-          <div>
-            <p className="section-kicker">Connected Monitoring</p>
-            <h2>Remote Camera Network</h2>
-            <p>
-              Additional cameras can operate simultaneously and send live status, people counts,
-              crowd level, camera health, and preview images to the command center.
-            </p>
-          </div>
-        </article>
-      </section>
-
-      <section className="panel source-manager camera-source-manager-primary">
-        <SectionHead
-          kicker="Primary Monitoring"
-          title="Main Camera Source"
-          badge={<Badge value={activeSourceLabel} type="source" />}
-        />
-
-        <p className="camera-source-manager-copy">
-          The source selected here is the camera used by the main Monitoring page. Only one main source
-          is analyzed at a time, but you can switch between saved cameras whenever needed.
-        </p>
-
-        <div className="source-help-grid">
-          <div><strong>Phone Camera</strong><p>Use a phone camera app and paste its approved video URL.</p></div>
-          <div><strong>USB Camera</strong><p>Use device index 1 or 2. The laptop webcam is usually index 0.</p></div>
-          <div><strong>CCTV / Drone</strong><p>Use an RTSP or stream URL from the camera, recorder, or controller.</p></div>
-          <div><strong>Video File</strong><p>Upload a supported video and select it for full CrowdVision analysis.</p></div>
-        </div>
-
-        <div className="source-builder">
-          <div className="source-field">
-            <label>Source Type</label>
-            <select value={newSourceType || "webcam"} onChange={(event) => updateSourceType(event.target.value)}>
-              <option value="webcam">Laptop Webcam</option>
-              <option value="usb_camera">USB Camera</option>
-              <option value="uploaded_video">Uploaded Video File</option>
-              <option value="phone_camera">Phone Camera URL</option>
-              <option value="ip_camera">IP Camera URL</option>
-              <option value="rtsp_camera">CCTV / RTSP Camera</option>
-              <option value="drone_stream">Drone Stream</option>
+        </section>
+        <section className="panel">
+          <SectionHead title="Add a configured source" />
+          <form className="ops-form" ref={form} onSubmit={submit}>
+            <label htmlFor="source-type">Source type</label>
+            <select id="source-type" value={type} onChange={(event) => updateSourceType(event.target.value)} disabled={Boolean(busy)}>
+              <option value="webcam">Laptop webcam</option><option value="usb_camera">USB camera</option>
+              <option value="uploaded_video">Video file</option><option value="phone_camera">Phone camera URL</option>
+              <option value="ip_camera">IP camera URL</option><option value="rtsp_camera">CCTV / RTSP camera</option>
+              <option value="drone_stream">Drone stream</option>
             </select>
-          </div>
-
-          <div className="source-field">
-            <label>Camera Name</label>
-            <input
-              type="text"
-              value={newSourceName || ""}
-              onChange={(event) => setNewSourceName?.(event.target.value)}
-              placeholder="Example: Front Entrance Camera"
-            />
-          </div>
-
-          {(newSourceType === "webcam" || newSourceType === "usb_camera") && (
-            <div className="source-field">
-              <label>Device Index</label>
-              <input
-                type="number"
-                value={deviceIndex ?? 0}
-                onChange={(event) => setDeviceIndex?.(event.target.value)}
-                placeholder="0 for laptop webcam, 1 for USB camera"
-              />
-            </div>
-          )}
-
-          {["phone_camera", "ip_camera", "rtsp_camera", "drone_stream"].includes(newSourceType) && (
-            <div className="source-field source-wide">
-              <label>Camera Stream URL</label>
-              <input
-                type="text"
-                value={streamUrl || ""}
-                onChange={(event) => setStreamUrl?.(event.target.value)}
-                placeholder="http://camera-address/video or rtsp://camera-address/stream"
-              />
-            </div>
-          )}
-
-          {newSourceType === "uploaded_video" && (
-            <div className="source-field source-wide">
-              <label>Video File</label>
-              <input
-                type="file"
-                accept="video/mp4,video/x-msvideo,video/quicktime,video/x-matroska,video/webm"
-                onChange={(event) => setVideoFile?.(event.target.files?.[0] || null)}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="source-actions">
-          {(newSourceType === "webcam" || newSourceType === "usb_camera") && (
-            <button type="button" onClick={createDeviceSource}>Add Camera Device</button>
-          )}
-          {["phone_camera", "ip_camera", "rtsp_camera", "drone_stream"].includes(newSourceType) && (
-            <button type="button" onClick={createStreamSource}>Add Camera Stream</button>
-          )}
-          {newSourceType === "uploaded_video" && (
-            <button type="button" onClick={uploadVideoSource}>Upload & Select Video</button>
-          )}
-        </div>
-
-        {sourceMessage && <div className="source-message">{sourceMessage}</div>}
-        {profileMessage && <div className="profile-message">{profileMessage}</div>}
-
-        <div className="source-list">
-          {visibleCameraProfiles.map((profile) => (
-            <article className={`source-card ${profile.active ? "active" : ""}`} key={profile.key}>
-              <div>
-                <span>{formatSourceLabel(profile.source_type || "camera")}</span>
-                <h3>{profile.name}</h3>
-                <p>{profile.source}</p>
-                <p>Monitoring zones: {profile.zones}</p>
-              </div>
-
-              <div className="source-card-actions">
-                <button
-                  type="button"
-                  onClick={() => switchCameraProfile?.(profile.key)}
-                  disabled={profile.active}
-                >
-                  {profile.active ? "Main Source" : "Use as Main Source"}
-                </button>
-
-                {! ["webcam", "crowd_video"].includes(profile.key) && (
-                  <button
-                    type="button"
-                    className="delete-source-button"
-                    onClick={() => deleteSource?.(profile.key)}
-                  >
-                    Delete
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
+            <label htmlFor="source-name">Camera name</label>
+            <input id="source-name" type="text" value={newSourceName || ""} disabled={Boolean(busy)}
+              onChange={(event) => setNewSourceName(event.target.value)} />
+            {device ? <>
+              <label htmlFor="source-index">Device index</label>
+              <input id="source-index" type="number" step="1" value={deviceIndex ?? 0} disabled={Boolean(busy)}
+                aria-describedby="source-help" onChange={(event) => setDeviceIndex(event.target.value)} />
+              <p id="source-help" className="ops-meta">Use the device index reported by the host. The laptop webcam usually uses 0.</p>
+            </> : upload ? <>
+              <label htmlFor="source-file">Video file</label>
+              <input id="source-file" type="file" accept="video/mp4,video/x-msvideo,video/quicktime,video/x-matroska,video/webm"
+                disabled={Boolean(busy)} aria-describedby="source-help" aria-invalid={Boolean(validation)}
+                onChange={(event) => { const file = event.target.files?.[0]; setVideoFile(file ?? null); setFileSelected(Boolean(file)); setValidation(""); }} />
+              <p id="source-help" className="ops-meta">Choose an MP4, AVI, QuickTime, Matroska or WebM file.</p>
+            </> : <>
+              <label htmlFor="source-url">Camera stream URL</label>
+              <input id="source-url" type="text" inputMode="url" value={streamUrl || ""} disabled={Boolean(busy)} required
+                aria-describedby="source-help" onChange={(event) => setStreamUrl(event.target.value)} />
+              <p id="source-help" className="ops-meta">Use the stream URL supplied by your camera, recorder or device.</p>
+            </>}
+            {validation && <div role="alert"><Feedback tone="critical">{validation}</Feedback></div>}
+            <button className="ws-button" data-variant="primary" type="submit" disabled={Boolean(busy)}>
+              {busy === "add" ? "Saving…" : device ? "Add camera device" : upload ? "Upload and select video" : "Add camera stream"}
+            </button>
+            {sourceMessage && <div role="status"><Feedback>{sourceMessage}</Feedback></div>}
+          </form>
+        </section>
+      </div>
       <RemoteCameraNetwork fetchDashboardData={fetchDashboardData} />
-    </>
+    </div>
   );
 }

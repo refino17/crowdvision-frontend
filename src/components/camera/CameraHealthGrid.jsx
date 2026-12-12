@@ -1,19 +1,11 @@
-import Badge from "../common/Badge";
 import SectionHead from "../common/SectionHead";
-import { VIDEO_STREAM_URL } from "../../config/constants";
+import Status from "../common/Status";
+import Feedback from "../common/Feedback";
+import DetailList from "../operations/DetailList";
+import CameraFrame from "../operations/CameraFrame";
+import { API_BASE_URL } from "../../config/constants";
 import { formatSourceLabel } from "../../utils/display";
-
-function numberValue(value, fallback = 0) {
-  const numericValue = Number(value);
-  return Number.isFinite(numericValue) ? numericValue : fallback;
-}
-
-function compactStatus(isActive, isOnline, health) {
-  if (isActive && isOnline) return health || "Online";
-  if (isActive && !isOnline) return health || "Stopped";
-  return health || "Standby";
-}
-
+import { hasFrame } from "../../utils/operations";
 
 const LEGACY_MAIN_SOURCE_KEYS = new Set(["webcam", "crowd_video"]);
 
@@ -82,166 +74,39 @@ function operatorCameraSources(cameras = [], activeProfile = "") {
   });
 }
 
-export default function CameraHealthGrid({
-  cameraHealth,
-  activeCameraProfile,
-  switchCameraProfile
-}) {
-  const cameras = cameraHealth?.cameras || [];
-  const visibleCameras = operatorCameraSources(cameras, activeCameraProfile);
-  const activeCamera =
-    cameras.find((camera) => camera.active) ||
-    cameras.find((camera) => camera.key === activeCameraProfile) ||
-    null;
-
-  const activeTracking = activeCamera?.tracking || cameraHealth?.tracking || {};
-  const activeIntegrity = activeCamera?.camera_health || cameraHealth?.camera_health || {};
-  const activeSource = formatSourceLabel(
-    activeCamera?.name ||
-    cameraHealth?.active_profile ||
-    activeCameraProfile ||
-    "No source"
-  );
-
+export default function CameraHealthGrid({ cameraHealth, activeCameraProfile, switchCameraProfile }) {
+  const cameras = operatorCameraSources(cameraHealth?.cameras, activeCameraProfile);
+  const activeCamera = cameras.find((camera) => camera.active || camera.key === activeCameraProfile);
+  const activeTracking = activeCamera?.tracking;
+  const activeIntegrity = activeCamera?.camera_health;
   return (
-    <section className="panel camera-health-panel">
-      <SectionHead
-        kicker="Camera Health"
-        title="Source Status Board"
-        badge={
-          <Badge
-            value={cameraHealth?.active_online ? "Online" : "Standby"}
-            type={cameraHealth?.active_online ? "running" : "stopped"}
-          />
-        }
-      />
-
-      <div className="camera-health-summary-row">
-        <div>
-          <span>Active Source</span>
-          <strong>{activeSource}</strong>
-        </div>
-        <div>
-          <span>Online Cameras</span>
-          <strong>{visibleCameras.filter((camera) => camera.online).length}</strong>
-        </div>
-        <div>
-          <span>Total Sources</span>
-          <strong>{visibleCameras.length}</strong>
-        </div>
-        <div>
-          <span>Duplicates Blocked</span>
-          <strong>{numberValue(activeTracking.duplicates_prevented)}</strong>
-        </div>
-        <div>
-          <span>Integrity</span>
-          <strong>{activeIntegrity?.tamper_detected ? "Warning" : (activeIntegrity?.signal_quality || "Good")}</strong>
-        </div>
-      </div>
-
-      <div className="multi-camera-grid camera-grid-compact">
-        {visibleCameras.slice(0, 8).map((camera) => {
-          const isActive = Boolean(camera.active || camera.key === activeCameraProfile);
-          const isOnline = Boolean(camera.online);
-          const hasPreview = Boolean(camera.preview_url);
-          const previewSource = camera.preview_url || (isActive ? VIDEO_STREAM_URL : "");
-
-          const tracking = camera.tracking || {};
-          const uniquePeople = numberValue(tracking.session_unique_people);
-          const activeTracks = numberValue(tracking.active_tracks);
-          const reidentifiedPeople = numberValue(tracking.reidentified_people);
-          const duplicatesPrevented = numberValue(tracking.duplicates_prevented);
-          const integrity = camera.camera_health || {};
-          const tamperDetected = Boolean(integrity.tamper_detected);
-
+    <section className="panel">
+      <SectionHead title="Source status board" badge={<Status label={cameraHealth?.active_online ? "Available" : cameraHealth ? "Source unavailable" : "Status unknown"} tone={cameraHealth?.active_online ? "success" : "neutral"} />} />
+      <DetailList entries={[
+        ["Selected source", activeCamera?.name ?? (activeCameraProfile ? formatSourceLabel(activeCameraProfile) : null)],
+        ["Online sources", cameraHealth ? cameras.filter((camera) => camera.online === true).length : null],
+        ["Configured sources", cameraHealth ? cameras.length : null],
+        ["Duplicates prevented", cameraHealth?.active_online ? activeTracking?.duplicates_prevented : null],
+        ["Current integrity", cameraHealth?.active_online ? activeIntegrity?.tamper_detected ? "Warning" : activeIntegrity?.signal_quality : null],
+      ]} />
+      {!cameras.length && <Feedback>{cameraHealth ? "No configured camera sources." : "Waiting for camera source status."}</Feedback>}
+      <div className="ops-camera-grid">
+        {cameras.slice(0, 8).map((camera) => {
+          const selected = camera.active || camera.key === activeCameraProfile;
+          const frame = selected && hasFrame(camera.frame_age_seconds);
           return (
-            <article
-              className={`camera-tile source-tile ${isActive ? "active is-current" : ""} ${isOnline ? "online" : "standby"} ${tamperDetected ? "tamper-warning" : ""}`}
-              key={camera.key}
-            >
-              <div className="camera-tile-head">
-                <span>{formatSourceLabel(camera.source_type || camera.key || "camera")}</span>
-                <Badge
-                  value={compactStatus(isActive, isOnline, camera.health)}
-                  type={isOnline ? "running" : "stopped"}
-                />
+            <article className="ops-source-record" data-selected={selected} key={camera.key}>
+              <div className="ops-row-head">
+                <div><p className="ops-meta">{formatSourceLabel(camera.source_type || camera.key)}</p><h3>{camera.name || "Camera source"}</h3></div>
+                <Status label={camera.online ? "Available" : camera.health || "Status unknown"} tone={camera.online ? "success" : "neutral"} />
               </div>
-
-              <div className={`camera-preview-box ${isActive && !isOnline ? "preview-paused" : ""}`}>
-                {previewSource || hasPreview ? (
-                  <>
-                    <img
-                      src={previewSource}
-                      alt={camera.name || "Camera source"}
-                      className="camera-preview-image"
-                      loading={isActive ? "eager" : "lazy"}
-                      decoding="async"
-                    />
-
-                    {isActive && !isOnline && (
-                      <div className="camera-preview-overlay">
-                        Last Frame
-                      </div>
-                    )}
-
-                    {isActive && isOnline && (
-                      <div className="camera-live-ribbon">
-                        Active Source
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="camera-placeholder">
-                    {isActive ? "Waiting" : "Standby"}
-                  </div>
-                )}
-              </div>
-
-              <div className="camera-tile-body">
-                <h3>{camera.name || "Camera Source"}</h3>
-                <p>{camera.source || "No source path"}</p>
-
-                <div className="camera-mini-metrics">
-                  <span>
-                    People <strong>{camera.people ?? 0}</strong>
-                  </span>
-
-                  <span>
-                    Density <strong>{camera.density || "Unknown"}</strong>
-                  </span>
-
-                  <span>
-                    FPS <strong>{camera.fps ?? 0}</strong>
-                  </span>
-
-                  <span>
-                    Integrity <strong>{tamperDetected ? "Warning" : (integrity.signal_quality || "Good")}</strong>
-                  </span>
-
-                  <span>
-                    Tamper <strong>{integrity.tamper_type || "None"}</strong>
-                  </span>
-                </div>
-
-                {isActive && (
-                  <div className="camera-tracking-chips">
-                    <span>Unique <strong>{uniquePeople}</strong></span>
-                    <span>Active <strong>{activeTracks}</strong></span>
-                    <span>Re-ID <strong>{reidentifiedPeople}</strong></span>
-                    <span>Blocked <strong>{duplicatesPrevented}</strong></span>
-                  </div>
-                )}
-              </div>
-
-              <div className="camera-tile-action-row">
-                {isActive ? (
-                  <span className="source-active-pill">Selected</span>
-                ) : (
-                  <button type="button" onClick={() => switchCameraProfile(camera.key)}>
-                    Use Camera
-                  </button>
-                )}
-              </div>
+              {!camera.online && frame && <CameraFrame src={`${API_BASE_URL}/live/latest_frame.jpg`} status="Saved frame unavailable" />}
+              <DetailList entries={[
+                ["People", camera.online ? camera.people : null], ["Density", camera.online ? camera.density : null],
+                ["Capture FPS", camera.online ? camera.fps : null], ["Integrity", camera.online ? camera.camera_health?.signal_quality : null],
+                ["Tamper", camera.online ? camera.camera_health?.tamper_type : null],
+              ]} />
+              {selected ? <Status label="Selected main source" /> : <button className="ws-button" type="button" onClick={() => switchCameraProfile(camera.key)}>Use camera</button>}
             </article>
           );
         })}

@@ -1,148 +1,35 @@
 import { Link } from "react-router-dom";
+import PlatformIcon from "../components/common/PlatformIcon";
+import Status from "../components/common/Status";
 import { compactSourceLabel } from "../utils/display";
+import { workspaceStatus } from "../utils/workspaceStatus";
 
-const PAGE_LABELS = {
-  dashboard: "Executive Command",
-  monitoring: "Live Surveillance",
-  sources: "Camera Sources",
-  incidents: "Incident Response",
-  anomalies: "Anomaly Intelligence",
-  analytics: "Analytics Studio",
-  reports: "Investigation Reports",
-  evidence: "Evidence Vault",
-  audit: "Audit Center",
-  settings: "System Control",
-  events: "Event Stream",
-  exports: "Export Center",
-};
-
-function platformLabel(apiStatus) {
-  return apiStatus === "online" ? "System Ready" : "Connection Lost";
-}
-
-function shortPlatformLabel(apiStatus) {
-  return apiStatus === "online" ? "Ready" : "Offline";
-}
-
-function monitoringLabel(running) {
-  return running ? "Monitoring Live" : "Monitoring Paused";
-}
-
-function shortMonitoringLabel(running) {
-  return running ? "Live" : "Paused";
-}
-
-export default function Topbar({
-  lastUpdated,
-  apiStatus,
-  engineStatus,
-  pageKey = "dashboard",
-  onOpenNavigation,
-  navigationOpen = false,
-}) {
-  const pageLabel = PAGE_LABELS[pageKey] || "Command Center";
-  const running = Boolean(engineStatus?.running);
-  const sourceLabel = compactSourceLabel(
-    engineStatus?.active_profile || "No Source",
-    24
-  );
-  const mobileSourceLabel = compactSourceLabel(
-    engineStatus?.active_profile || "No Source",
-    18
-  );
-
+export default function Topbar({ apiStatus, engineStatus, sourceProfile, cameraHealth, lastUpdated, route, menu, onOpenNavigation, navigationOpen }) {
+  const { api, engine } = workspaceStatus(apiStatus, engineStatus);
+  const source = engineStatus?.active_profile || sourceProfile;
+  const sourceState = cameraHealth?.active_online === true ? "Source available"
+    : cameraHealth?.active_online === false ? "Source unavailable" : "Source status unknown";
   return (
-    <header className="topbar command-topbar">
-      <div className="topbar-leading">
-        <button
-          type="button"
-          className="mobile-nav-trigger"
-          aria-label="Open navigation"
-          aria-controls="crowdvision-navigation"
-          aria-expanded={navigationOpen}
-          onClick={onOpenNavigation}
-        >
-          <span aria-hidden="true" />
-          <span aria-hidden="true" />
-          <span aria-hidden="true" />
+    <header className="ws-topbar">
+      <div className="ws-topbar-leading">
+        <button ref={menu} type="button" className="ws-button ws-icon ws-menu-trigger" aria-label="Open navigation"
+          aria-controls="crowdvision-navigation" aria-expanded={navigationOpen} onClick={onOpenNavigation}>
+          <PlatformIcon name="menu" />
         </button>
-
-        <div className="mobile-command-copy" aria-label={`${pageLabel} page`}>
-          <span>CrowdVision AI</span>
-          <strong>{pageLabel}</strong>
-        </div>
-
-        <div className="topbar-title command-title-block">
-          <p className="section-kicker">CrowdVision AI Platform</p>
-          <h1>Real-Time Crowd Safety Intelligence</h1>
-          <span className="topbar-context">{pageLabel}</span>
-        </div>
+        <nav className="ws-breadcrumb" aria-label="Breadcrumb">
+          <Link to="/dashboard">Workspace</Link>
+          <PlatformIcon name="chevron" size={14} />
+          <strong aria-current="page">{route.name}</strong>
+        </nav>
+        <Link className="ws-button ws-icon ws-home" to="/" aria-label="Return to homepage" title="Homepage"><PlatformIcon name="home" size={18} /></Link>
       </div>
-
-      <div
-        className="topbar-actions command-status-rack"
-        aria-label="Platform status summary"
-      >
-        <div
-          className={`command-chip ${
-            apiStatus === "online" ? "ready" : "offline"
-          }`}
-          title={`Connection: ${apiStatus || "checking"}`}
-        >
-          <span className="status-dot" />
-          {platformLabel(apiStatus)}
+      <div className="ws-topbar-context">
+        <div className="ws-topbar-status">
+          <Status label={api[0]} tone={api[1]} />
+          <Status label={engine[0]} tone={engine[1]} />
         </div>
-
-        <div
-          className={`command-chip ${running ? "live" : "paused"}`}
-          title={
-            running
-              ? "Monitoring engine is running"
-              : "Monitoring engine is paused"
-          }
-        >
-          <span className="status-dot" />
-          {monitoringLabel(running)}
-        </div>
-
-        <div
-          className="command-chip source-chip"
-          title={engineStatus?.active_profile || sourceLabel}
-        >
-          <span className="chip-label">Source</span>
-          {sourceLabel}
-        </div>
-
-        <Link
-          to="/"
-          className="theme-orb command-orb"
-          aria-label="Open CrowdVision launch screen"
-        />
-
-        <div className="command-time" title="Last dashboard refresh time">
-          <span>Last Sync</span>
-          <strong>{lastUpdated || "Waiting"}</strong>
-        </div>
-      </div>
-
-      <div className="mobile-status-strip" aria-label="Mobile platform status summary">
-        <span className={`mobile-status-pill ${apiStatus === "online" ? "ready" : "offline"}`}>
-          <i aria-hidden="true" />
-          {shortPlatformLabel(apiStatus)}
-        </span>
-
-        <span className={`mobile-status-pill ${running ? "live" : "paused"}`}>
-          <i aria-hidden="true" />
-          {shortMonitoringLabel(running)}
-        </span>
-
-        <span className="mobile-status-pill source" title={engineStatus?.active_profile || mobileSourceLabel}>
-          Source: <strong>{mobileSourceLabel}</strong>
-        </span>
-
-        <span className="mobile-status-pill sync">
-          Sync: <strong>{lastUpdated || "Waiting"}</strong>
-        </span>
+        {apiStatus === "online" && source && <span className="ws-context-item" title={`${sourceState}: ${source}`}><PlatformIcon name="camera" size={15} />{compactSourceLabel(source, 24)} · {sourceState}</span>}
+        {lastUpdated && <span className="ws-context-item" title={`Last successful workspace sync: ${lastUpdated}`}><PlatformIcon name="clock" size={15} />Synced {lastUpdated}</span>}
       </div>
     </header>
   );

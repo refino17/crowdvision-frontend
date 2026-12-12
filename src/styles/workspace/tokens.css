@@ -1,0 +1,106 @@
+/* Themes supply paired roles at this boundary. Public routes do not inherit them. */
+[data-workspace] {
+  color-scheme: dark;
+  --ws-canvas: #0d141c;
+  --ws-surface: #111c27;
+  --ws-raised: #172632;
+  --ws-border: #2b3d4b;
+  --ws-control-border: #647b8b;
+  --ws-text: #f2f7fa;
+  --ws-muted: #afc0cd;
+  --ws-accent: #80ecd6;
+  --ws-on-accent: #0d2724;
+  --ws-info: #8db9ff;
+  --ws-success: #72dba2;
+  --ws-warning: #f1bf6b;
+  --ws-critical: #ff8996;
+  --ws-neutral: #afc0cd;
+  --ws-info-bg: #1c2e46;
+  --ws-success-bg: #15382e;
+  --ws-warning-bg: #382c1c;
+  --ws-critical-bg: #3c2631;
+  --ws-neutral-bg: #23323e;
+  --ws-hover: #1d303d;
+  --ws-selection: #173630;
+  --ws-disabled-bg: #202c36;
+  --ws-disabled-text: #8295a4;
+  --ws-focus: #80ecd6;
+  --ws-table-head: var(--ws-raised);
+  --ws-table-row: var(--ws-surface);
+  --ws-overlay: #172632;
+  --ws-scrim: rgb(4 9 14 / 72%);
+  --ws-elevation: 0 10px 30px rgb(0 0 0 / 35%);
+  --ws-series-1: var(--ws-accent);
+  --ws-series-2: var(--ws-info);
+  --ws-series-3: var(--ws-warning);
+  --ws-series-4: var(--ws-critical);
+  --ws-media-matte: #080e15;
+  --ws-scroll-thumb: #647b8b;
+  --ws-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ws-page-type: 600 1.875rem/1.2 var(--ws-font);
+  --ws-section-type: 600 1.375rem/1.273 var(--ws-font);
+  --ws-panel-type: 600 1rem/1.375 var(--ws-font);
+  --ws-body-type: 400 .875rem/1.429 var(--ws-font);
+  --ws-meta-type: 500 .75rem/1.333 var(--ws-font);
+  --ws-space-1: 4px;
+  --ws-space-2: 8px;
+  --ws-space-3: 12px;
+  --ws-space-4: 16px;
+  --ws-space-6: 24px;
+  --ws-space-8: 32px;
+  --ws-space-12: 48px;
+  --ws-space-16: 64px;
+  --ws-control-radius: 6px;
+  --ws-card-radius: 10px;
+  --ws-dialog-radius: 14px;
+  --ws-motion: 150ms ease;
+}
+
+/* Compatibility aliases for operational components pending route-specific migration. */
+[data-workspace].ws-shell {
+  --text: var(--ws-text);
+  --text-soft: var(--ws-muted);
+  --muted: var(--ws-muted);
+  --muted-2: var(--ws-muted);
+  --surface: var(--ws-surface);
+  --card: var(--ws-surface);
+  --line: var(--ws-border);
+  --accent: var(--ws-accent);
+  --accent-2: var(--ws-info);
+  --accent-soft: var(--ws-selection);
+  --success: var(--ws-success);
+  --danger: var(--ws-critical);
+}
+
+[data-workspace][data-theme="light"] {
+  color-scheme: light;
+  --ws-canvas: #edf2f6;
+  --ws-surface: #ffffff;
+  --ws-raised: #e6edf3;
+  --ws-border: #b5c4cf;
+  --ws-control-border: #607689;
+  --ws-text: #152532;
+  --ws-muted: #43576a;
+  --ws-accent: #076654;
+  --ws-on-accent: #ffffff;
+  --ws-info: #214f96;
+  --ws-success: #116139;
+  --ws-warning: #70440a;
+  --ws-critical: #92223d;
+  --ws-neutral: #3d5061;
+  --ws-info-bg: #dce9ff;
+  --ws-success-bg: #d9efe3;
+  --ws-warning-bg: #f7e9ce;
+  --ws-critical-bg: #f8e1e6;
+  --ws-neutral-bg: #e3eaf0;
+  --ws-hover: #e0ebf1;
+  --ws-selection: #d3ece5;
+  --ws-disabled-bg: #dfe7ee;
+  --ws-disabled-text: #516576;
+  --ws-focus: #066c60;
+  --ws-overlay: #f8fbfd;
+  --ws-scrim: rgb(18 32 45 / 54%);
+  --ws-media-matte: #dce6ed;
+  --ws-scroll-thumb: #708494;
+  --ws-elevation: 0 10px 30px rgb(26 45 63 / 24%);
+}

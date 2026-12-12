@@ -4,14 +4,6 @@
    remains visible and each selected report opens beside it.
    ========================================================== */
 
-.report-command-hero {
-  min-height: 260px;
-  background:
-    linear-gradient(145deg, rgba(16, 25, 18, .95), rgba(3, 7, 4, .99)),
-    radial-gradient(circle at 18% 8%, color-mix(in srgb, var(--gold, #f6b83f) 22%, transparent), transparent 44%),
-    radial-gradient(circle at 84% 0%, color-mix(in srgb, var(--accent, #20df98) 14%, transparent), transparent 45%) !important;
-}
-
 .report-console-stats .card {
   min-height: 118px;
 }

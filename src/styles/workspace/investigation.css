@@ -1,0 +1,128 @@
+/* Analytics, Evidence and Reports use the existing workspace surfaces and control tokens. */
+.investigation-page { gap: var(--ws-space-4); }
+.investigation-page > [role="status"]:empty { display: none; }
+.investigation-page .ws-feedback { margin-block: 0; }
+.investigation-page h2, .investigation-page h3 { color: var(--ws-text); margin: 0 0 var(--ws-space-2); overflow-wrap: anywhere; }
+.investigation-page h2 { font: var(--ws-section-type); }
+.investigation-page h3 { font: var(--ws-panel-type); }
+.investigation-overview, .investigation-forecast, .investigation-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ws-space-3);
+}
+.investigation-overview .ops-meta, .investigation-scope .ops-meta, .investigation-forecast > .ops-meta { margin: 0; }
+.investigation-overview .ws-metric { font-variant-numeric: tabular-nums; }
+.investigation-peaks { padding-block: 2px; }
+.investigation-scope { margin-bottom: var(--ws-space-2); }
+.investigation-scope label, .investigation-filters label {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  color: var(--ws-text);
+  font: var(--ws-meta-type);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.investigation-page :is(select, input[type="search"]) { padding: 7px 10px; min-height: 40px; width: 100%; }
+.investigation-lead, .investigation-report-layout, .investigation-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(220px, 1fr);
+  gap: var(--ws-space-4);
+  align-items: start;
+}
+.investigation-lead > .investigation-distribution { align-self: stretch; }
+.investigation-forecast { border-top: 1px solid var(--ws-border); padding-block-start: var(--ws-space-4); }
+.investigation-forecast h2 { margin: 0; }
+.investigation-legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--series-color); border: 1px solid var(--series-color); }
+.investigation-legend i.is-outline { background: transparent; }
+/* Premium defines global chart dimensions and colors. Use route dimensions and workspace tokens here. */
+.investigation-page :is(.recharts-wrapper, .recharts-responsive-container) { min-height: 0 !important; }
+.investigation-page .recharts-cartesian-axis-tick-value { fill: var(--ws-muted); }
+.investigation-page .recharts-cartesian-grid line { stroke: var(--ws-border); }
+.investigation-page .recharts-default-tooltip { max-width: 250px; white-space: normal !important; overflow-wrap: anywhere; }
+.investigation-range { margin-block: var(--ws-space-2); }
+.investigation-chart-data { border-top: 1px solid var(--ws-border); }
+.investigation-chart-data summary { color: var(--ws-accent); cursor: pointer; padding: var(--ws-space-2) 0; }
+.investigation-chart-table { max-height: 16rem; }
+.investigation-chart-table thead { position: sticky; top: 0; }
+.investigation-distribution ul, .investigation-report-list { list-style: none; padding: 0; margin: 0; }
+.investigation-distribution li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding-block: var(--ws-space-2);
+  color: var(--ws-text);
+  overflow-wrap: anywhere;
+}
+.investigation-distribution meter { grid-column: 1 / -1; width: 100%; height: 11px; accent-color: var(--ws-accent); }
+.investigation-distribution meter::-webkit-meter-bar { background: var(--ws-raised); border: 0; }
+.investigation-distribution meter::-webkit-meter-optimum-value { background: var(--ws-accent); }
+.investigation-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr));
+  gap: var(--ws-space-3);
+}
+[data-workspace] .investigation-page .investigation-tile {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  min-width: 0;
+  text-align: start;
+  background: var(--ws-surface);
+  color: var(--ws-text);
+  border: 1px solid var(--ws-control-border);
+  border-radius: var(--ws-card-radius);
+  box-shadow: none;
+  font: var(--ws-body-type);
+  cursor: pointer;
+}
+[data-workspace] .investigation-tile:hover, [data-workspace] .investigation-tile[data-selected="true"] { border-color: var(--ws-accent); transform: none; }
+.investigation-media { min-height: 0; }
+.investigation-tile .investigation-media { border-width: 0 0 1px; border-radius: var(--ws-card-radius) var(--ws-card-radius) 0 0; }
+.investigation-tile-details { display: grid; gap: 4px; justify-items: start; padding: var(--ws-space-3); overflow-wrap: anywhere; }
+.investigation-tile-details > span:not(.ws-status) { color: var(--ws-muted); font: var(--ws-meta-type); }
+.investigation-dialog { width: min(1120px, calc(100% - 24px)); }
+body:has(.investigation-dialog[open]) { overflow-y: hidden; }
+.investigation-inspector { margin-block: var(--ws-space-3); }
+.investigation-inspector > .ops-frame { max-height: 62dvh; }
+.investigation-inspector h3 { margin: 0 0 var(--ws-space-2); font: var(--ws-panel-type); }
+.investigation-inspector .ops-meta { margin-block-start: var(--ws-space-2); }
+.investigation-dialog-footer { border-top: 1px solid var(--ws-border); padding-top: var(--ws-space-3); }
+.investigation-report-layout { grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); }
+.investigation-filters { display: grid; gap: var(--ws-space-2); margin-block: var(--ws-space-3); }
+.investigation-filters button { justify-self: start; }
+.investigation-report-list { max-height: min(54vh, 36rem); overflow: auto; border-top: 1px solid var(--ws-border); }
+[data-workspace] .investigation-report-list .investigation-report-select {
+  align-items: start;
+  display: grid;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 8px 12px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--ws-border);
+  border-inline-start: 3px solid transparent;
+  border-radius: 0;
+  text-align: start;
+  background: var(--ws-surface);
+  color: var(--ws-text);
+  overflow-wrap: anywhere;
+}
+[data-workspace] .investigation-report-list .investigation-report-select[aria-pressed="true"] { border-inline-start-color: var(--ws-accent); background: var(--ws-raised); }
+[data-workspace] .investigation-report-list .investigation-report-select:focus-visible { outline-offset: -2px; }
+.investigation-report-select strong { color: var(--ws-text); max-width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.investigation-report-select span { color: var(--ws-muted); font: var(--ws-meta-type); }
+.investigation-report > section { border-top: 1px solid var(--ws-border); padding-top: var(--ws-space-3); }
+.investigation-report :is(pre, .investigation-recommendation) { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.investigation-report pre { background: var(--ws-canvas); color: var(--ws-text); padding: var(--ws-space-3); border-radius: var(--ws-control-radius); }
+@media (max-width: 900px) {
+  .investigation-lead, .investigation-report-layout, .investigation-inspector { grid-template-columns: minmax(0, 1fr); }
+  .investigation-report-list { max-height: 14rem; }
+}
+@media (max-width: 620px) {
+  .investigation-dialog .ws-button { min-height: 44px; }
+  .investigation-page :is(select, input[type="search"]) { min-height: 44px; }
+}

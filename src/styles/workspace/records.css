@@ -1,0 +1,81 @@
+/* Record routes own their exploration layouts. Surfaces and controls use workspace tokens. */
+.record-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ws-space-4);
+  min-width: 0;
+}
+.record-page .ws-page-header { border-bottom: 1px solid var(--ws-border); }
+.record-toolbar { display: grid; gap: var(--ws-space-2); margin-bottom: var(--ws-space-3); }
+.record-scope { margin: 0; color: var(--ws-muted); font: var(--ws-meta-type); overflow-wrap: anywhere; }
+.record-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+}
+.record-filters label {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ws-text);
+  font: var(--ws-meta-type);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.record-filters :is(input, select) { width: min(270px, 100%); min-height: 38px; padding: 7px 10px; }
+.record-context, .record-config, .record-investigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ws-space-4);
+  min-width: 0;
+}
+.record-context { grid-template-columns: minmax(200px, 1.45fr) repeat(3, minmax(0, 1fr)); }
+.record-context > div { min-width: 0; display: grid; align-content: start; justify-items: start; gap: var(--ws-space-2); }
+.record-context > div > strong { font: var(--ws-meta-type); color: var(--ws-muted); }
+.record-context > div > span:not(.ws-status) { font-weight: 650; overflow-wrap: anywhere; }
+.record-context .ws-status { min-width: 0; max-width: 100%; white-space: normal; }
+.record-context p { margin: 0; color: var(--ws-muted); }
+.record-investigation { grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); align-items: start; }
+.record-distribution ul { list-style: none; margin: var(--ws-space-4) 0; padding: 0; }
+.record-distribution li { margin-bottom: var(--ws-space-2); }
+.record-distribution li > div { display: flex; justify-content: space-between; gap: 8px; color: var(--ws-text); }
+.record-distribution meter { width: 100%; accent-color: var(--ws-accent); }
+.record-distribution meter::-webkit-meter-optimum-value { background: var(--ws-accent); }
+.record-distribution meter::-moz-meter-bar { background: var(--ws-accent); }
+.record-config .ops-details { margin: var(--ws-space-3) 0; }
+
+[data-workspace] .record-panel .ws-table-scroll { max-height: min(640px, 72vh); }
+[data-workspace] .record-panel .record-table { min-width: 52rem; }
+[data-workspace] .record-events .record-table { min-width: 71rem; }
+[data-workspace] .record-panel .record-table th { position: sticky; top: 0; z-index: 2; }
+[data-workspace] .record-panel .record-table td { vertical-align: top; }
+[data-workspace] .record-panel .record-table [data-align="numeric"] { text-align: end; }
+.record-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ws-table-row), var(--ws-raised) 34%); }
+.record-table tbody tr:focus-within { background: var(--ws-hover); }
+.record-table td[data-field="camera_profile"], .record-table td[data-field="source"] { min-width: 16ch; max-width: 210px; overflow-wrap: anywhere; }
+.record-table :is(td[data-field="details"],td[data-field="recommendation"],td[data-field="anomaly_recommendation"],td[data-field="alert_message"]) { min-width: 15ch; max-width: 52ch; overflow-wrap: anywhere; }
+[data-workspace] .record-table .record-inspect[data-variant="text"] { min-height: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.record-pagination, .record-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ws-space-2);
+  flex-wrap: wrap;
+}
+.record-pagination { justify-content: flex-end; }
+.record-dialog { max-width: 680px; }
+.record-dialog-head { margin-bottom: var(--ws-space-3); }
+.record-dialog-head h2 { margin-bottom: var(--ws-space-1); }
+
+@media (max-width: 1120px) {
+  .record-investigation { grid-template-columns: minmax(0, 1fr); }
+  .record-context { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .record-config { grid-template-columns: minmax(0, 1fr); }
+  .record-filters label { flex: 1 1 135px; }
+  .record-filters :is(input, select) { width: 100%; min-height: 44px; }
+  [data-workspace] .record-table .record-inspect[data-variant="text"] { min-height: 30px; }
+}

@@ -1,193 +1,87 @@
-import { useEffect, useState } from "react";
-import StatCard from "../components/common/StatCard";
-import Badge from "../components/common/Badge";
-import SectionHead from "../components/common/SectionHead";
-import TablePanel from "../components/tables/TablePanel";
+import { useState } from "react";
+import PageHeader from "../components/common/PageHeader";
+import Status from "../components/common/Status";
+import RecordTable from "../components/operations/RecordTable";
+import RecordSeverity from "../components/operations/RecordSeverity";
 import { API_BASE_URL } from "../config/constants";
-import { formatSourceLabel } from "../utils/display";
+import { monitoringState } from "../utils/operations";
+import { recordDuration, recordFeedback, recordTime, recordValue } from "../utils/records";
+import useRecordRequest from "../utils/useRecordRequest";
+import "../styles/workspace/records.css";
 
 const PAGE_SIZE = 20;
+const initial = { page: 1, density: "all", source: "all" };
+const columns = [
+  { key: "timestamp", label: "Recorded time", format: recordTime },
+  { key: "camera_profile", label: "Source ID" },
+  { key: "total_people", label: "People", align: "numeric" },
+  { key: "density_level", label: "Recorded density", render: (value) => <RecordSeverity kind="density" value={value} /> },
+  { key: "incident_duration", label: "Duration", format: recordDuration, align: "numeric" },
+  { key: "danger_zone", label: "Affected zone" },
+  { key: "recommendation", label: "Recorded recommendation" },
+];
+const detailFields = [
+  { key: "incident_duration", label: "Original duration (seconds)" },
+  { key: "alert_message", label: "Recorded alert" },
+  { key: "occupancy", label: "Occupancy" },
+  { key: "zone_count", label: "Zone count" },
+];
+
+async function requestIncidents(query, signal) {
+  const params = new URLSearchParams({ ...query, page_size: PAGE_SIZE });
+  const response = await fetch(`${API_BASE_URL}/api/incidents?${params}`, { cache: "no-store", signal });
+  if (!response.ok) throw new Error("Incident history unavailable");
+  return { ...await response.json(), query };
+}
 
 export default function IncidentsPage({ data }) {
-  const {
-    incidentSummary,
-    latestIncident,
-    fetchDashboardData,
-    engineStatus = {},
-    cameraProfiles = [],
-  } = data;
+  const [filters, setFilters] = useState(initial);
+  const history = useRecordRequest(requestIncidents, initial);
+  const rows = history.data?.incidents ?? [];
+  const pagination = history.data?.pagination;
+  const previousScope = history.data && (history.data.query.density !== filters.density || history.data.query.source !== filters.source);
+  const state = monitoringState(data);
+  const active = state === "live" ? data.latestIncident : null;
+  const summary = data.incidentSummary;
+  const feedback = recordFeedback({ loading: history.loading, failed: history.failed, loaded: rows.length, visible: rows.length,
+    filtered: filters.density !== "all" || filters.source !== "all", name: "incident records" });
 
-  const [history, setHistory] = useState([]);
-  const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [densityFilter, setDensityFilter] = useState("all");
-  const [sourceFilter, setSourceFilter] = useState("all");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const monitoringRunning = Boolean(engineStatus?.running);
-  const hasActiveIncident = monitoringRunning && Boolean(latestIncident);
-
-  async function fetchIncidentHistory(targetPage = page) {
-    try {
-      setLoading(true);
-      setError("");
-
-      const params = new URLSearchParams({
-        page: String(targetPage),
-        page_size: String(PAGE_SIZE),
-        density: densityFilter,
-        source: sourceFilter,
-      });
-
-      const response = await fetch(`${API_BASE_URL}/api/incidents?${params.toString()}`, {
-        cache: "no-store",
-      });
-
-      if (!response.ok) throw new Error(`Incident history request failed: ${response.status}`);
-
-      const payload = await response.json();
-      setHistory(Array.isArray(payload?.incidents) ? payload.incidents : []);
-      setPage(Number(payload?.pagination?.page || targetPage));
-      setPages(Number(payload?.pagination?.pages || 1));
-      setTotal(Number(payload?.pagination?.total || 0));
-    } catch (requestError) {
-      console.error(requestError);
-      setError("Unable to load incident history.");
-    } finally {
-      setLoading(false);
-    }
+  function filter(field, value) {
+    const next = { ...filters, [field]: value };
+    setFilters(next);
+    history.refresh(next);
   }
-
-  useEffect(() => {
-    fetchIncidentHistory(1);
-  }, [densityFilter, sourceFilter]);
-
-  async function refreshAll() {
-    await Promise.all([
-      fetchDashboardData?.(),
-      fetchIncidentHistory(page),
-    ]);
-  }
+  function goTo(page) { history.refresh({ ...filters, page }); }
 
   return (
-    <>
-      <section className="page-title-panel">
-        <p className="section-kicker">Incident Center</p>
-        <h1>Incident Response</h1>
-        <p>Separate current incidents from historical records, review response duration, danger zones, and recommended actions.</p>
+    <div className="record-page record-incidents">
+      <PageHeader page="incidents">Investigate recorded incidents and distinguish them from current activity.</PageHeader>
+      <section className="panel record-context" aria-label="Incident context">
+        <div><strong>Current assessment</strong><Status label={active ? "Active incident reported" : state === "live" ? "No active incident reported" : "Current assessment unavailable"} tone={active ? "critical" : "neutral"} />
+          {active && <p>Affected zone · {recordValue(active.danger_zone)}. Duration · {recordDuration(active.incident_duration)}. {recordValue(active.recommendation)}</p>}</div>
+        <div><strong>All recorded incident events</strong><span>{recordValue(summary?.total_incident_events)}</span></div>
+        <div><strong>Longest recorded duration</strong><span>{summary?.total_incident_events ? recordDuration(summary.longest_incident_duration) : "Unavailable"}</span></div>
+        <div><strong>Most recent recorded incident</strong><span>{recordTime(summary?.latest_recorded_at)}</span></div>
       </section>
-
-      <section className="cards-grid three-cards">
-        <StatCard label="Incident Events" value={incidentSummary?.total_incident_events ?? 0} variant="warning" />
-        <StatCard label="Longest Duration" value={`${incidentSummary?.longest_incident_duration ?? 0}s`} />
-        <StatCard label="Latest Recorded Zone" value={incidentSummary?.latest_danger_zone ?? "None"} variant="cyan" />
-      </section>
-
-      <section className={`panel ${hasActiveIncident ? "incident-active" : "incident-safe"}`}>
-        <SectionHead
-          kicker="Current State"
-          title={hasActiveIncident ? "Active Incident" : "No Active Incident"}
-          action={<button type="button" onClick={refreshAll}>Refresh</button>}
-        />
-
-        <div className="summary-list">
-          {hasActiveIncident ? (
-            <>
-              <p><span>Danger Zone</span><strong>{latestIncident?.danger_zone || "None"}</strong></p>
-              <p><span>Duration</span><strong>{latestIncident?.incident_duration ?? 0}s</strong></p>
-              <p><span>Density</span><strong>{latestIncident?.density_level || "Normal"}</strong></p>
-              <p><span>Recommendation</span><strong>{latestIncident?.recommendation || "Monitor"}</strong></p>
-            </>
-          ) : (
-            <>
-              <p><span>Monitoring</span><strong>{monitoringRunning ? "Running" : "Paused"}</strong></p>
-              <p><span>Current Incident</span><strong>None</strong></p>
-              <p><span>Last Recorded Zone</span><strong>{incidentSummary?.latest_danger_zone || "None"}</strong></p>
-              <p><span>Last Recorded</span><strong>{incidentSummary?.latest_recorded_at || "No incident history"}</strong></p>
-            </>
-          )}
-        </div>
-      </section>
-
-      <section className="panel v44-history-controls">
-        <div>
-          <p className="section-kicker">History Controls</p>
-          <h2>Incident Record Filters</h2>
-          <span>{total} matching records · {PAGE_SIZE} per page</span>
-        </div>
-
-        <div className="v44-history-filter-row">
-          <label>
-            <span>Risk Level</span>
-            <select value={densityFilter} onChange={(event) => setDensityFilter(event.target.value)}>
-              <option value="all">All Risk Levels</option>
-              <option value="High">High</option>
-              <option value="Critical">Critical</option>
-            </select>
-          </label>
-
-          <label>
-            <span>Camera Source</span>
-            <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
-              <option value="all">All Sources</option>
-              {(cameraProfiles || []).map((profile) => (
-                <option value={profile.key} key={profile.key}>{profile.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </section>
-
-      <TablePanel title="Incident History" kicker="Incident Log" onRefresh={refreshAll}>
-        {error && <div className="v44-table-message error">{error}</div>}
-        {loading ? (
-          <div className="v44-table-message">Loading incident records...</div>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Profile</th>
-                <th>People</th>
-                <th>Density</th>
-                <th>Duration</th>
-                <th>Danger Zone</th>
-                <th>Recommendation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((incident, index) => (
-                <tr key={`${incident.timestamp}-${index}`}>
-                  <td>{incident.timestamp}</td>
-                  <td>{formatSourceLabel(incident.camera_profile)}</td>
-                  <td>{incident.total_people}</td>
-                  <td><Badge value={incident.density_level} /></td>
-                  <td>{incident.incident_duration}s</td>
-                  <td>{incident.danger_zone}</td>
-                  <td>{incident.recommendation}</td>
-                </tr>
-              ))}
-              {history.length === 0 && (
-                <tr>
-                  <td colSpan="7">No incident records match the current filters.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        )}
-
-        <div className="v44-pagination">
-          <button type="button" onClick={() => fetchIncidentHistory(page - 1)} disabled={page <= 1 || loading}>
-            Previous
-          </button>
-          <span>Page <strong>{page}</strong> of <strong>{pages}</strong></span>
-          <button type="button" onClick={() => fetchIncidentHistory(page + 1)} disabled={page >= pages || loading}>
-            Next
-          </button>
-        </div>
-      </TablePanel>
-    </>
+      <RecordTable title="Incident history" columns={columns} detailFields={detailFields} rows={rows} refreshing={history.loading}
+        onRefresh={() => { data.fetchDashboardData(); goTo(pagination?.page ?? 1); }} feedback={feedback}
+        scope={previousScope ? "Showing the last retrieved filters while the current selection is unavailable." : pagination
+          ? `${pagination.total} matching stored records · showing ${rows.length} on this page · timestamps as reported`
+          : "Server-filtered incident history · 20 records per page"}
+        filters={<div className="record-filters">
+          <label>Recorded density<select value={filters.density} onChange={(event) => filter("density", event.target.value)}>
+            <option value="all">All density values</option><option value="High">High</option><option value="Critical">Critical</option>
+          </select></label>
+          <label>Camera source<select value={filters.source} onChange={(event) => filter("source", event.target.value)}>
+            <option value="all">All sources</option>
+            {data.cameraProfiles.map((profile) => <option key={profile.key} value={profile.key}>{profile.name}</option>)}
+          </select></label>
+        </div>}
+        footer={<nav className="record-pagination" aria-label="Incident pages">
+          <button className="ws-button" type="button" onClick={() => goTo(pagination.page - 1)} disabled={history.loading || previousScope || !(pagination?.page > 1)}>Previous</button>
+          <span>Page {pagination?.page ?? 1} of {pagination?.pages ?? 1}</span>
+          <button className="ws-button" type="button" onClick={() => goTo(pagination.page + 1)} disabled={history.loading || previousScope || !(pagination?.page < pagination?.pages)}>Next</button>
+        </nav>} />
+    </div>
   );
 }

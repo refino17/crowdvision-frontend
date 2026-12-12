@@ -1,3 +1,4 @@
+import ChartFrame from "./ChartFrame";
 import {
   BarChart,
   Bar,
@@ -9,23 +10,22 @@ import {
   Cell,
 } from "recharts";
 
-const barColors = ["#20df98", "#f6b83f", "#ff8a2b", "#ff4d5f", "#25dfe6"];
+const barColors = ["var(--ws-series-1)", "var(--ws-series-2)", "var(--ws-series-3)", "var(--ws-series-4)"];
 
 export default function ChartPanel({ title, data = [] }) {
   return (
-    <div className="panel chart-panel">
-      <h2>{title}</h2>
+    <ChartFrame title={title} data={data} detail={data.length ? data.map(({ density_level, count }) => `${density_level}: ${count}`).join(" · ") : "Recorded events by density level"}>
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.08)" />
-          <XAxis dataKey="density_level" stroke="#9aa8a1" />
-          <YAxis stroke="#9aa8a1" />
-          <Tooltip />
-          <Bar dataKey="count" radius={[10, 10, 0, 0]}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ws-border)" />
+          <XAxis dataKey="density_level" stroke="var(--ws-muted)" />
+          <YAxis stroke="var(--ws-muted)" />
+          <Tooltip contentStyle={{ background: "var(--ws-overlay)", borderColor: "var(--ws-border)" }} labelStyle={{ color: "var(--ws-text)" }} itemStyle={{ color: "var(--ws-text)" }} />
+          <Bar dataKey="count" name="Events" radius={[4, 4, 0, 0]} isAnimationActive={false}>
             {data.map((_, index) => <Cell key={`cell-${index}`} fill={barColors[index % barColors.length]} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </ChartFrame>
   );
 }

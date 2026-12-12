@@ -5,10 +5,10 @@ export default function SectionHead({ kicker, title, action, badge }) {
         {kicker && <p className="section-kicker">{kicker}</p>}
         <h2>{title}</h2>
       </div>
-      <div className="section-head-actions">
+      {(badge || action) && <div className="section-head-actions">
         {badge}
         {action}
-      </div>
+      </div>}
     </div>
   );
 }

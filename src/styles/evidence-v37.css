@@ -8,20 +8,6 @@ body.ev37-modal-open {
   overflow: hidden !important;
 }
 
-.ev37-hero-panel {
-  position: relative;
-  overflow: hidden;
-}
-
-.ev37-hero-panel::after {
-  content: "";
-  position: absolute;
-  inset: auto 8% 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(53, 236, 166, 0.75), rgba(255, 199, 64, 0.75), transparent);
-  opacity: 0.62;
-}
-
 .ev37-gallery-panel {
   position: relative;
   overflow: visible !important;

@@ -1,0 +1,112 @@
+.dt-page {
+  min-height: 100vh;
+  background: #101f29;
+  color: #e9f2f4;
+  padding: clamp(16px, 4vw, 48px);
+  font-family: system-ui, sans-serif;
+}
+.dt-page header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dt-page a { color: #5eead4; }
+.dt-page h1 { font-size: clamp(28px, 4vw, 48px); margin: 28px 0 8px; }
+.dt-page p, .dt-page small { color: #b4c6ce; }
+.dt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 290px); gap: 16px; margin-top: 24px; }
+.dt-scene { display: grid; grid-template-rows: minmax(440px, 1fr) auto; min-width: 0; border-radius: 12px; overflow: hidden; }
+.dt-viewport { position: relative; min-height: 440px; background: #d9e2e3; }
+.dt-viewport canvas, .dt-overlay { user-select: none; }
+.dt-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: layout paint; }
+.dt-screen-marker { display: none; }
+.dt-marker-box, .dt-screen-marker span { position: absolute; top: 0; left: 0; }
+.dt-marker-box { box-shadow: inset 0 0 0 1px var(--marker); }
+.dt-screen-marker.is-selected .dt-marker-box { box-shadow: inset 0 0 0 2px white; z-index: 1; }
+.dt-screen-marker span {
+  z-index: 2;
+  width: 32px;
+  height: 16px;
+  box-sizing: border-box;
+  background: var(--marker);
+  color: white;
+  font: 600 10px monospace;
+  padding: 2px 3px;
+  white-space: nowrap;
+}
+.dt-screen-marker.is-selected span { z-index: 3; }
+.dt-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px; background: #1c303b; }
+.dt-page button, .dt-page select {
+  background: #142630;
+  color: white;
+  border: 1px solid #607783;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font: inherit;
+}
+.dt-controls button, .dt-controls label { font-size: 12px; }
+.dt-controls button[aria-pressed='true'] { border-color: #5eead4; }
+.dt-controls label, .dt-schematic label { display: flex; align-items: center; gap: 8px; }
+.dt-page select { width: auto; }
+.dt-grid aside { background: #1c303b; padding: 20px; border-radius: 12px; min-width: 0; }
+.dt-grid aside svg { display: block; width: 100%; height: 100px; }
+.dt-count { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #344a55; padding: 14px 0; text-transform: capitalize; }
+.dt-count strong { font-size: 28px; color: #5eead4; }
+.dt-performance { margin-top: 16px; border-top: 1px solid #344a55; padding-top: 12px; font-size: 13px; }
+.dt-performance summary { cursor: pointer; }
+.dt-performance dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-variant-numeric: tabular-nums; }
+.dt-performance dd { margin: 0; text-align: right; }
+.dt-quality-value { text-transform: capitalize; }
+.dt-schematic { display: grid; justify-items: center; gap: 12px; padding: 16px; color: #142630; }
+.dt-schematic svg { width: min(100%, 320px); background: #c4ccc7; }
+.dt-schematic p { color: inherit; }
+.dt-schematic button { margin-top: 8px; }
+@media (max-width: 760px) {
+  .dt-grid { grid-template-columns: 1fr; }
+  .dt-scene { grid-template-rows: minmax(360px, 1fr) auto; }
+  .dt-viewport { min-height: 360px; }
+}
+
+.dt-asset-credits { margin: 0 0 0.75rem; }
+
+.dt-tracking-diagnostic { margin-top: 12px; }
+.dt-tracking-diagnostic pre { margin: 8px 0; max-height: 18rem; overflow: auto; font-size: 11px; }
+
+.dt-presentation .dt-viewport { min-height: clamp(420px, 68svh, 760px); }
+.dt-presentation .dt-marker-box {
+  box-shadow: inset 0 0 0 1px var(--marker), inset 0 0 0 2px #12222c85;
+  mask: linear-gradient(#000 0 0) top left / 7px 7px no-repeat,
+    linear-gradient(#000 0 0) top right / 7px 7px no-repeat,
+    linear-gradient(#000 0 0) bottom left / 7px 7px no-repeat,
+    linear-gradient(#000 0 0) bottom right / 7px 7px no-repeat;
+}
+.dt-presentation .dt-screen-marker span {
+  color: #f2f7fa;
+  background: #122530;
+  box-shadow: inset 2px 0 var(--marker);
+  padding-left: 4px;
+}
+.dt-presentation .dt-screen-marker.is-selected .dt-marker-box {
+  mask: none;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #12222c;
+}
+.dt-presentation .dt-screen-marker.is-selected span {
+  background: #edf5f7;
+  color: #142630;
+}
+.dt-presentation .dt-controls button:disabled { opacity: .52; }
+
+@media (max-width: 900px) {
+  .dt-presentation .dt-grid { grid-template-columns: minmax(0, 1fr); }
+  .dt-presentation .dt-scene { grid-template-rows: auto auto; }
+  .dt-presentation .dt-viewport { height: clamp(300px, 57svh, 440px); min-height: 0; }
+  .dt-presentation .dt-controls button,
+  .dt-presentation .dt-controls select { min-height: 40px; }
+}
+
+.dt-scene-loading {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  pointer-events: none;
+  background: #142630;
+  color: #e9f2f4;
+  font-size: 14px;
+}

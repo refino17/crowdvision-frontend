@@ -1,185 +1,516 @@
-# CrowdVision AI Frontend
+# CrowdVision AI
 
-**A real-time web command center for AI-powered crowd monitoring and operational intelligence.**
+### Real-Time Crowd Intelligence & Spatial Intelligence Platform
 
-The CrowdVision AI frontend is a React-based dashboard for viewing monitoring status, crowd metrics, camera health, incidents, anomalies, evidence, reports, analytics, and remote camera operations.
+CrowdVision AI is an independently developed computer vision platform designed to transform ordinary camera feeds into actionable crowd intelligence, operational insights and spatial awareness.
 
-<p align="center">
-  <img src="docs/screenshots/landing-page.png" alt="CrowdVision AI landing page" width="100%">
-</p>
+The platform combines AI-powered people detection, anonymous tracking, occupancy monitoring, crowd risk assessment, operational analytics and interactive 3D simulation within a unified web-based command center.
 
-## Product screenshots
-
-The following screenshots show the CrowdVision AI interface from different views.
-
-### Command Dashboard — Desktop View
-
-<p align="center">
-  <img src="docs/screenshots/dashboard-desktop.png" alt="CrowdVision AI dashboard desktop view" width="100%">
-</p>
-
-### Command Dashboard — Full-Page View
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-3D-black?logo=three.js)
+![Python](https://img.shields.io/badge/Python-Computer%20Vision-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-Vision-5C3EE8?logo=opencv&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Active%20Development-14B8A6)
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-full-page.png" alt="CrowdVision AI full-page dashboard" width="650">
+  <img src="docs/screenshots/launch-split.png" alt="CrowdVision AI interactive launch experience" width="100%">
 </p>
 
-## Project repositories
+> Understand crowds. See beyond the visible.
 
-- **Frontend:** [crowdvision-frontend](https://github.com/refino17/crowdvision-frontend)
-- **Backend:** [crowdvision-backend](https://github.com/refino17/crowdvision-backend)
+## Project Repositories
 
-## Overview
-
-The frontend provides the operator-facing experience for CrowdVision AI. It communicates with the FastAPI backend, presents monitoring and analytics information, and provides controls for managing the monitoring engine and camera sources.
-
-The interface is organized as a security command center, with a dashboard, live monitoring workspace, operational pages, and settings.
-
-## Main areas
-
-| Area | Purpose |
+| Repository | Description |
 |---|---|
-| Dashboard | System status, crowd metrics, alerts, camera information, and operational summaries |
-| Live Monitoring | Monitoring view, engine controls, and current session information |
-| Camera Sources | Manage camera profiles and local or remote camera sources |
-| Incidents | Review recorded incidents |
-| Anomalies | Review anomaly records and summaries |
-| Analytics | Explore trends, charts, and crowd intelligence |
-| Reports | Browse and preview generated reports |
-| Evidence | Review available evidence records |
-| Audit Log | Inspect recorded operational and security-related actions |
-| Events | Review event history |
-| Exports | Download supported CSV and Excel exports |
-| Settings | Configure available application and monitoring options |
+| [CrowdVision AI Frontend](https://github.com/refino17/crowdvision-frontend) | Interactive web application, command center and 3D Digital Twin |
+| [CrowdVision AI Backend](https://github.com/refino17/crowdvision-backend) | Computer vision, inference engine, API and operational intelligence |
 
-## Technology stack
+## Product Demonstrations
 
-- **React 19** — component-based user interface.
-- **Vite 8** — development server and production build tooling.
-- **React Router 6** — client-side navigation.
-- **Recharts 3** — dashboard charts and data visualization.
-- **CSS** — application layouts, responsive navigation, and visual styling.
-- **Browser Fetch API** — communication with backend endpoints in the current implementation.
+| Demonstration | Video |
+|---|---|
+| Interactive launch experience | [Watch demonstration](docs/demo/launch-demo.mp4) |
+| 3D Digital Twin simulation | [Watch demonstration](docs/demo/digital-twin-demo.mp4) |
+| Monitoring workspace | [Watch demonstration](docs/demo/monitoring-live.mp4) |
+| Earlier crowd monitoring demonstration | [Watch demonstration](docs/demo/crowdvision-live-demo.mp4) |
 
-## Architecture
+## Interactive Launch Experience
+
+CrowdVision AI introduces a modern launch experience designed to communicate the platform's computer vision and spatial intelligence capabilities.
+
+The application includes multiple launch presentation layouts and an interactive entry point into the Digital Twin and operational workspace.
+
+### Interactive Split Layout
+
+<p align="center">
+  <img src="docs/screenshots/launch-split.png" alt="Interactive split launch layout" width="100%">
+</p>
+
+### Alternative Launch Layouts
+
+| Wide Layout | Floating Layout |
+|---|---|
+| ![Wide layout](docs/screenshots/launch-wide.png) | ![Floating layout](docs/screenshots/launch-floating.png) |
+
+<details>
+<summary>View classic homepage and desktop hero</summary>
+
+### Classic Homepage
+
+<img src="docs/screenshots/launch-classic.png" alt="Classic CrowdVision AI homepage" width="100%">
+
+### Desktop Hero
+
+<img src="docs/screenshots/launch-hero.png" alt="CrowdVision AI desktop hero" width="100%">
+
+</details>
+
+## 3D Digital Twin
+
+The Digital Twin is an interactive urban simulation built with Three.js, React Three Fiber and reusable 3D assets.
+
+It provides a controlled environment for exploring vehicle movement, pedestrian behaviour, traffic coordination and spatial tracking.
+
+<p align="center">
+  <img src="docs/screenshots/digital-twin-overview.png" alt="CrowdVision AI 3D Digital Twin overview" width="100%">
+</p>
+
+### Digital Twin Capabilities
+
+- Interactive 3D urban environment.
+- Simulated vehicles and pedestrians.
+- Persistent simulated object identities.
+- Vehicle lane following and traffic signal behaviour.
+- Pedestrian movement and crossing coordination.
+- Object tracking bounding boxes and labels.
+- Object selection and inspection.
+- Simulated population and vehicle counters.
+- Population trend visualization.
+- Orbit, pan and zoom camera controls.
+- Overhead and street-level perspectives.
+- Pause and resume controls.
+- Adjustable rendering quality.
+- Automatic quality adaptation.
+- WebGL fallback support.
+- GLB model loading and reusable assets.
+- Independent simulation lifecycle.
+
+### Overhead Perspective
+
+<p align="center">
+  <img src="docs/screenshots/digital-twin-overhead.png" alt="Digital Twin overhead tracking perspective" width="100%">
+</p>
+
+### Street-Level Perspective
+
+<p align="center">
+  <img src="docs/screenshots/digital-twin-street.png" alt="Digital Twin street-level tracking perspective" width="100%">
+</p>
+
+**Important:** The Digital Twin is a simulated environment. Its objects, tracking identities and counts are generated by the simulation and are separate from actual camera-based inference.
+
+## Operational Command Center
+
+The Command Center provides a centralized interface for reviewing crowd activity, monitoring conditions, recorded incidents and operational intelligence.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-desktop.png" alt="CrowdVision AI Command Center" width="100%">
+</p>
+
+### Command Center Features
+
+- System and API connectivity status.
+- Monitoring engine status.
+- Crowd occupancy and historical trends.
+- Recorded events and critical alerts.
+- Camera network information.
+- Incident and anomaly summaries.
+- Crowd density distribution.
+- Recorded forecasts.
+- Recent operational activity.
+- Historical camera snapshots.
+
+<details>
+<summary>View complete Command Center interface</summary>
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-full-page.png" alt="Full CrowdVision AI Command Center" width="850">
+</p>
+
+</details>
+
+## Live Monitoring Workspace
+
+The monitoring workspace connects the operator interface with the computer vision engine and configured camera sources.
+
+<p align="center">
+  <img src="docs/screenshots/monitoring-live.png" alt="CrowdVision AI monitoring workspace with recorded inference" width="100%">
+</p>
+
+### Monitoring Capabilities
+
+- AI-powered people detection.
+- Anonymous body tracking.
+- Entry and exit line counting.
+- Occupancy estimation.
+- Crowd density assessment.
+- Monitoring zone analysis.
+- Movement direction analysis.
+- Duplicate-count prevention mechanisms.
+- Crowd risk assessment.
+- Incident and anomaly detection.
+- Camera health and signal monitoring.
+- Engine start, stop and restart controls.
+- Fullscreen camera inspection.
+- Camera source management.
+- Historical frame and recorded snapshot display.
+
+### Fullscreen Inference Example
+
+<p align="center">
+  <img src="docs/screenshots/monitoring-fullscreen-annotated.png" alt="Recorded annotated computer vision inference frame" width="100%">
+</p>
+
+The screenshots above include recorded inference examples captured during development. Historical frames are distinguished from active monitoring sessions within the application.
+
+## Application Modules
+
+| Module | Purpose |
+|---|---|
+| Launch Experience | Platform introduction and navigation |
+| Digital Twin | Interactive spatial simulation |
+| Command Center | Centralized operational intelligence |
+| Live Monitoring | Camera inspection and engine controls |
+| Camera Sources | Camera profiles and source management |
+| Incidents | Recorded incident investigation |
+| Anomalies | Unusual crowd activity assessment |
+| Analytics | Crowd trends and operational charts |
+| Event Stream | Historical event records |
+| Evidence | Available evidence review |
+| Reports | Operational report review and preview |
+| Exports | Supported CSV and Excel exports |
+| Audit Logs | Operational and security-related records |
+| Settings | Application and monitoring configuration |
+
+## Intended Applications
+
+CrowdVision AI is being developed with multiple real-world operational environments in mind.
+
+| Environment | Potential Application |
+|---|---|
+| Stadiums and event centres | Crowd density, movement and occupancy awareness |
+| Shopping malls and retail | Footfall and customer movement analysis |
+| Airports and transportation terminals | Passenger flow and congestion awareness |
+| Hotels and commercial buildings | Occupancy and operational monitoring |
+| Offices and small businesses | Visitor activity and entry/exit monitoring |
+| Gadget and electronics stores | Customer movement and store activity insights |
+| Public spaces | Spatial awareness and crowd activity analysis |
+
+These are intended application areas, not claims of completed commercial deployments.
+
+## Technology Stack
+
+### Frontend
+
+- React 19
+- Vite 8
+- React Router 6
+- Recharts 3
+- JavaScript
+- CSS
+- Browser Fetch API
+- Axios
+
+### 3D and Spatial Intelligence
+
+- Three.js
+- React Three Fiber
+- React Three Drei
+- WebGL
+- GLB / glTF assets
+- 3D model and texture optimization
+- Fixed-step simulation
+
+### Backend and Computer Vision
+
+- Python
+- FastAPI
+- Uvicorn
+- OpenCV
+- Ultralytics YOLO
+- NumPy
+- Pandas
+- Computer vision inference
+- Operational data processing
+
+## System Architecture
 
 ```mermaid
-flowchart LR
-    A[Operator in browser] --> B[React and React Router]
-    B --> C[Dashboard and monitoring pages]
-    C -->|HTTP and live-feed requests| D[FastAPI backend]
-    D --> E[AI monitoring engine]
-    D --> F[Events, analytics, reports, and evidence]
-    D --> G[Camera and edge-worker operations]
-    F --> D
-    D --> C
+flowchart TD
+    A[Operator Browser] --> B[React Application]
+    B --> C[Interactive Launch]
+    B --> D[Operational Workspace]
+    B --> E[3D Digital Twin]
+
+    E --> F[Three.js Rendering]
+    E --> G[Independent Simulation]
+    G --> H[Vehicles and Pedestrians]
+    G --> I[Simulated Tracking and Metrics]
+
+    D --> J[FastAPI Backend]
+    J --> K[Computer Vision Engine]
+    K --> L[YOLO and OpenCV]
+    L --> M[Camera and Video Sources]
+
+    K --> N[Tracking and Occupancy]
+    K --> O[Risk and Anomaly Analysis]
+    K --> P[Operational Records]
+
+    J --> Q[Reports and Evidence]
+    J --> R[Camera and Edge Operations]
+
+    N --> J
+    O --> J
+    P --> J
 ```
 
-The frontend and backend are maintained in separate GitHub repositories and run as separate services during local development.
+The frontend and backend are maintained in separate repositories. The Digital Twin operates independently of the camera inference pipeline.
 
-## Getting started
+## Performance Optimization
+
+CrowdVision AI is designed with resource-constrained development environments in mind.
+
+The platform incorporates:
+
+- Route-level code splitting.
+- Independent simulation and monitoring lifecycles.
+- Reusable 3D geometry and materials.
+- Optimized environment assets.
+- Adjustable 3D rendering quality.
+- Automatic rendering quality adaptation.
+- Hardware-aware inference configuration.
+- Reduced inference frequency in low-resource modes.
+- WebGL fallback mechanisms.
+
+### Inference Performance Profiles
+
+| Profile | Processing Width | Inference Frequency |
+|---|---:|---|
+| LOW | 416 px | Every 6th frame |
+| BALANCED | 640 px | Every 4th frame |
+| HIGH | 640 px | Every 3rd frame |
+| ULTRA | 960 px | Every frame |
+
+Automatic performance selection allows the backend to recommend an appropriate inference configuration based on available system resources.
+
+### Development Hardware
+
+The application has been developed and tested on an ASUS VivoBook X540UAR with:
+
+- Intel Core i3-7020U.
+- Intel HD Graphics 620.
+- 8 GB RAM.
+- Ubuntu 22.04 LTS.
+- CPU-based inference environment.
+
+Performance varies depending on scene complexity, source resolution, inference model and available hardware resources.
+
+## Getting Started
 
 ### Prerequisites
 
-- Node.js version compatible with Vite 8.
+- Node.js compatible with Vite 8.
 - npm.
-- The [CrowdVision AI backend](https://github.com/refino17/crowdvision-backend) running locally.
+- A modern browser with WebGL support for the 3D experience.
+- CrowdVision AI backend for operational monitoring features.
 
-### 1. Clone the frontend
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/refino17/crowdvision-frontend.git
 cd crowdvision-frontend
 ```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
-### 3. Start the development server
+### 3. Start the Development Server
 
 ```bash
 npm run dev
 ```
 
-Vite prints the local development URL in the terminal. Open that URL in your browser.
+Open the local URL displayed in the terminal.
 
-**Backend connection:** Start the backend separately before using live dashboard data and monitoring controls. The current API base URL is defined in `src/config/constants.js` and defaults to:
+### 4. Connect the Backend
+
+Clone and configure the backend separately:
+
+[https://github.com/refino17/crowdvision-backend](https://github.com/refino17/crowdvision-backend)
+
+The frontend's default local API address is:
 
 ```text
 http://127.0.0.1:8000
 ```
 
-This is the local-development configuration. A deployment using a backend on another host requires a corresponding API URL configuration.
+The shared API configuration is located in:
 
-## Available scripts
+```text
+src/config/constants.js
+```
 
-| Command | Description |
-|---|---|
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Create the production frontend build in `dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint checks |
+The backend is required for operational monitoring and recorded intelligence. The Digital Twin uses its own independent simulation.
 
-To create a production build:
+### 5. Explore the Digital Twin
+
+```text
+http://localhost:5173/digital-twin
+```
+
+Adjust the port if Vite starts on a different port.
+
+### 6. Production Build
 
 ```bash
 npm run build
 ```
 
-## Project structure
+### 7. Preview the Production Build
+
+```bash
+npm run preview
+```
+
+## Available Scripts
+
+| Command | Description |
+|---|---|
+| npm run dev | Start development server |
+| npm run build | Generate production build |
+| npm run preview | Preview production build |
+| npm run lint | Run ESLint checks |
+| node --test tests/*.test.js | Run top-level Node test files |
+
+## Project Structure
 
 ```text
 crowdvision-frontend/
+├── docs/
+│   ├── screenshots/
+│   └── demo/
+├── public/
+│   ├── landing/
+│   ├── models/
+│   │   ├── buildings/
+│   │   ├── environment/
+│   │   └── pedestrians/
+│   ├── textures/
+│   └── asset-credits.html
+├── scripts/
+├── src/
+│   ├── assets/
+│   ├── components/
+│   │   ├── camera/
+│   │   ├── charts/
+│   │   ├── common/
+│   │   ├── digital-twin/
+│   │   ├── investigation/
+│   │   ├── notifications/
+│   │   ├── operations/
+│   │   └── tables/
+│   ├── config/
+│   ├── layouts/
+│   ├── pages/
+│   ├── services/
+│   ├── styles/
+│   ├── utils/
+│   ├── App.jsx
+│   ├── DashboardRoutes.jsx
+│   └── main.jsx
+├── tests/
 ├── index.html
 ├── package.json
-├── vite.config.js
-├── docs/
-│   └── screenshots/
-│       ├── landing-page.png
-│       └── command-dashboard.png
-└── src/
-    ├── App.jsx
-    ├── App.css
-    ├── index.css
-    ├── assets/
-    ├── components/
-    │   ├── camera/
-    │   ├── charts/
-    │   ├── common/
-    │   ├── notifications/
-    │   └── tables/
-    ├── config/
-    │   └── constants.js
-    ├── layouts/
-    ├── pages/
-    ├── services/
-    ├── styles/
-    └── utils/
+└── vite.config.js
 ```
 
-## Backend integration
+## Testing and Validation
 
-The frontend consumes the FastAPI backend for:
+The project includes automated tests covering areas such as:
 
-- Health and dashboard summaries.
-- Monitoring-engine status and controls.
-- Live video and latest-frame delivery.
-- Camera profiles and source management.
-- Camera health and edge-worker status.
-- Events, incidents, and anomalies.
-- Analytics and prediction data.
-- Reports, evidence, and exports.
-- Notifications, Telegram status, and audit-log information.
+- Digital Twin simulation.
+- Vehicle and pedestrian behaviour.
+- Traffic coordination.
+- Environment and asset handling.
+- Operational workspace behaviour.
+- Investigation and record utilities.
+- Appearance and interface behaviour.
+- Browser-based interaction checks.
 
-The current implementation uses browser `fetch()` requests in the application and page components. The shared default API URL is held in `src/config/constants.js`.
+The current frontend production build has completed successfully.
 
-## Related project
+Further real-world inference validation, deployment testing and performance evaluation remain ongoing.
 
-The API and computer-vision services are documented in the [CrowdVision AI Backend repository](https://github.com/refino17/crowdvision-backend).
+## Privacy and Responsible Use
 
-## Live Demo
+CrowdVision AI is designed around anonymous tracking rather than facial recognition.
 
-Watch the [CrowdVision AI live demo](docs/demo/crowdvision-live-demo.mp4) to see the platform during crowd monitoring.
+The platform focuses on movement, occupancy, spatial activity and operational conditions instead of identifying individuals by name.
+
+Camera monitoring should only be conducted with appropriate authorization and applicable privacy safeguards.
+
+Automated crowd assessments are intended to support human decision-making and should not replace professional safety procedures or emergency response systems.
+
+## Asset Credits
+
+The Digital Twin uses third-party 3D models, textures and other visual assets.
+
+See the [asset credits](public/asset-credits.html) for available attribution information.
+
+Third-party assets remain subject to their respective licenses and redistribution requirements.
+
+## Development Roadmap
+
+Future development priorities include:
+
+- Improved computer vision tracking and occlusion handling.
+- Enhanced entry and exit counting.
+- Expanded monitoring and camera integrations.
+- Industry-specific operational workspaces.
+- Stadium and event centre intelligence.
+- Retail and small-business intelligence.
+- Hospitality and commercial building intelligence.
+- Advanced spatial simulation.
+- Improved deployment and scalability.
+- Further performance and real-world validation.
+
+## Project Status
+
+CrowdVision AI is an independently developed project under active development.
+
+The current version demonstrates the integration of computer vision, operational analytics, anonymous tracking and interactive 3D spatial simulation.
+
+It is not yet presented as a fully validated production safety system.
+
+## Developer
+
+**Promise Esemuede**
+
+Founder & Lead IT Consultant — RefinoTech
+
+CrowdVision AI is independently designed and developed as part of an ongoing effort to build practical computer vision and spatial intelligence solutions.
+
+- Website: [refinotech.com](https://refinotech.com)
+- GitHub: [refino17](https://github.com/refino17)
+- YouTube: [Mr_Refino](https://www.youtube.com/@Mr_Refino)
+
+Open to technical collaboration, development opportunities, research partnerships and project support.
+
+---
+
+**CrowdVision AI — Understand crowds. See beyond the visible.**

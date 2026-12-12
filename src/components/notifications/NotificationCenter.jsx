@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Badge from "../common/Badge";
 import SectionHead from "../common/SectionHead";
 
@@ -15,43 +16,51 @@ function formatMeta(note) {
   return `${String(category).replaceAll("_", " ")} • ${source}`;
 }
 
-function NotificationItem({ note, index }) {
+const related = {
+  incident: ["/incidents", "View incidents"],
+  anomaly: ["/anomalies", "View anomalies"],
+  camera: ["/monitoring", "Open monitoring"],
+  crowd: ["/events", "View events"],
+};
+
+function NotificationItem({ note }) {
   const severity = normalizeSeverity(note?.severity);
+  const link = related[note?.category];
 
   return (
     <div
       className={`notification-item ${severity}`}
-      key={note?.id || `${note?.title}-${note?.time}-${index}`}
     >
       <div>
         <div className="notification-title-row">
           <strong>{note?.title || "CrowdVision Alert"}</strong>
+          <Badge value={severity} />
           <em>{formatMeta(note)}</em>
         </div>
         <p>{note?.message || "No extra detail supplied."}</p>
         {note?.action && note.action !== "Monitor" && (
           <small>Action: {note.action}</small>
         )}
+        {link && <Link className="ops-note-link" to={link[0]}>{link[1]}</Link>}
       </div>
-      <span>{note?.time || "Now"}</span>
+      <span>{note?.time || "Time unavailable"}</span>
     </div>
   );
 }
 
-export default function NotificationCenter({ notifications }) {
+export default function NotificationCenter({ notifications, monitoring, state, unavailableLabel = "Monitoring stopped" }) {
   const items = Array.isArray(notifications) ? notifications : [];
-  const activeItems = items.filter((item) => item?.is_active === true);
-  const recentItems = items.filter((item) => item?.is_active !== true).slice(0, 4);
+  const activeItems = monitoring ? items.filter((item) => item?.is_active === true) : [];
+  const recentItems = items.filter((item) => !monitoring || item?.is_active !== true).slice(0, 4);
 
   return (
-    <section className="panel notification-panel enterprise-notification-center v44-notification-center">
+    <section className="panel notification-panel enterprise-notification-center v44-notification-center ws-notifications">
       <SectionHead
-        kicker="Operational Awareness"
         title="Alerts & Recent Activity"
         badge={
           <Badge
-            value={activeItems.length ? `${activeItems.length} Active` : "No Active Alerts"}
-            type={activeItems.length ? "critical" : "running"}
+            value={activeItems.length ? `${activeItems.length} active` : monitoring ? "No active alerts" : state === "loading" ? "Loading" : state === "error" ? "Current alerts unavailable" : unavailableLabel}
+            type={activeItems.length ? "critical" : "neutral"}
           />
         }
       />
@@ -60,21 +69,20 @@ export default function NotificationCenter({ notifications }) {
         <section className="v44-notification-group active-group">
           <div className="v44-notification-group-head">
             <span>Active Alerts</span>
-            <strong>{activeItems.length}</strong>
+            {monitoring && <strong>{activeItems.length}</strong>}
           </div>
 
           <div className="notification-list compact-list">
             {activeItems.length === 0 ? (
               <div className="notification-item normal quiet-state">
                 <div>
-                  <strong>No active alerts</strong>
-                  <p>There is no current incident, anomaly, camera fault, or high-risk crowd condition.</p>
+                  <strong>{monitoring ? "No active alerts" : "Current activity unavailable"}</strong>
+                  <p>{monitoring ? "There are no active alerts in the latest response." : "Recent records are shown separately."}</p>
                 </div>
-                <span>Live</span>
               </div>
             ) : (
               activeItems.map((note, index) => (
-                <NotificationItem note={note} index={index} key={note.id || index} />
+                <NotificationItem note={note} key={note.id || index} />
               ))
             )}
           </div>
@@ -97,7 +105,7 @@ export default function NotificationCenter({ notifications }) {
               </div>
             ) : (
               recentItems.map((note, index) => (
-                <NotificationItem note={note} index={index} key={note.id || index} />
+                <NotificationItem note={note} key={note.id || index} />
               ))
             )}
           </div>

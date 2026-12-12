@@ -1,186 +1,115 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { workspaceRoutes } from "../config/workspaceRoutes";
+import { AppearanceContext } from "./AppearanceContext";
+import { persistAppearance, readAppearance, systemAppearanceQuery } from "../utils/appearance";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import "../styles/workspace/index.css";
 
-const PAGE_TITLES = {
-  dashboard: "Executive Command",
-  monitoring: "Live Surveillance",
-  sources: "Camera Sources",
-  incidents: "Incident Response",
-  anomalies: "Anomaly Intelligence",
-  analytics: "Analytics Studio",
-  reports: "Investigation Reports",
-  evidence: "Evidence Vault",
-  audit: "Audit Center",
-  settings: "System Control",
-  events: "Event Stream",
-  exports: "Export Center",
-};
+const preferenceKey = "crowdvision.sidebar.collapsed.v45";
+const mobileQuery = "(max-width: 900px)";
+const compactQuery = "(max-width: 1240px)";
 
-const SIDEBAR_PREFERENCE_KEY = "crowdvision.sidebar.collapsed.v45";
-const MOBILE_NAV_QUERY = "(max-width: 900px)";
-const COMPACT_DESKTOP_QUERY = "(min-width: 901px) and (max-width: 1240px)";
-
-function getPageKey(pathname) {
-  const clean = pathname.replace(/^\//, "") || "dashboard";
-  return clean.split("/")[0] || "dashboard";
-}
-
-function readInitialSidebarPreference() {
-  if (typeof window === "undefined") return false;
-
+function savedPreference() {
   try {
-    const saved = window.localStorage.getItem(SIDEBAR_PREFERENCE_KEY);
-
-    if (saved === "true") return true;
-    if (saved === "false") return false;
-  } catch (error) {
-    console.warn("Unable to read the saved navigation preference.", error);
+    const saved = localStorage.getItem(preferenceKey);
+    return saved === "true" ? true : saved === "false" ? false : null;
+  } catch {
+    return null;
   }
-
-  return window.matchMedia(COMPACT_DESKTOP_QUERY).matches;
 }
 
-function readInitialMobileState() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia(MOBILE_NAV_QUERY).matches;
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+  return matches;
 }
 
-export default function MainLayout({
-  apiStatus,
-  engineStatus,
-  lastUpdated,
-  children,
-}) {
-  const location = useLocation();
-  const pageKey = getPageKey(location.pathname);
-  const pageTitle = PAGE_TITLES[pageKey] || "Command Center";
-
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(
-    readInitialSidebarPreference
-  );
-  const [mobileNavigation, setMobileNavigation] = useState(
-    readInitialMobileState
-  );
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-
-  useEffect(() => {
-    document.title = `CrowdVision AI | ${pageTitle}`;
-  }, [pageTitle]);
+export default function MainLayout({ apiStatus, engineStatus, sourceProfile, cameraHealth, lastUpdated, children }) {
+  const { pathname, key } = useLocation();
+  const route = workspaceRoutes[pathname.split("/")[1].toLowerCase()] ?? workspaceRoutes.dashboard;
+  const [appearance, setAppearance] = useState(() => readAppearance(window));
+  const [appearanceSaved, setAppearanceSaved] = useState(true);
+  const systemLight = useMediaQuery(systemAppearanceQuery);
+  const effectiveAppearance = appearance === "system" ? (systemLight ? "light" : "dark") : appearance;
+  function updateAppearance(value) {
+    setAppearance(value);
+    setAppearanceSaved(persistAppearance(window, value));
+  }
+  const [preference, setPreference] = useState(savedPreference);
+  const isMobile = useMediaQuery(mobileQuery);
+  const compactDefault = useMediaQuery(compactQuery);
+  const compact = !isMobile && (preference ?? compactDefault);
+  const [openAt, setOpenAt] = useState(null);
+  const mobileOpen = isMobile && openAt === key;
+  const drawer = useRef(null);
+  const menu = useRef(null);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia(MOBILE_NAV_QUERY);
-
-    function handleViewportChange(event) {
-      setMobileNavigation(event.matches);
-
-      if (!event.matches) {
-        setMobileNavigationOpen(false);
-      }
-    }
-
-    handleViewportChange(mediaQuery);
-    mediaQuery.addEventListener("change", handleViewportChange);
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleViewportChange);
-    };
-  }, []);
+    const previousTitle = document.title;
+    document.title = `CrowdVision AI | ${route.name}`;
+    return () => { document.title = previousTitle; };
+  }, [route]);
 
   useEffect(() => {
-    if (mobileNavigation) return;
-
-    try {
-      window.localStorage.setItem(
-        SIDEBAR_PREFERENCE_KEY,
-        String(sidebarCollapsed)
-      );
-    } catch (error) {
-      console.warn("Unable to save the navigation preference.", error);
-    }
-  }, [sidebarCollapsed, mobileNavigation]);
-
-  useEffect(() => {
-    setMobileNavigationOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (!mobileNavigationOpen) return undefined;
-
+    if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;
+    const trigger = menu.current;
+    const panel = drawer.current;
     document.body.style.overflow = "hidden";
-
-    function handleKeyDown(event) {
+    panel.querySelector("button").focus();
+    function handleKey(event) {
       if (event.key === "Escape") {
-        setMobileNavigationOpen(false);
+        event.preventDefault();
+        setOpenAt(null);
+      } else if (event.key === "Tab") {
+        const controls = [...panel.querySelectorAll("a[href], button:not(:disabled)")];
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
-
-    document.addEventListener("keydown", handleKeyDown);
-
+    const viewport = window.matchMedia(mobileQuery);
+    const closeOnDesktop = (event) => { if (!event.matches) setOpenAt(null); };
+    viewport.addEventListener("change", closeOnDesktop);
+    document.addEventListener("keydown", handleKey);
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKey);
+      viewport.removeEventListener("change", closeOnDesktop);
+      trigger?.focus();
     };
-  }, [mobileNavigationOpen]);
+  }, [mobileOpen]);
 
-  function toggleSidebar() {
-    if (mobileNavigation) {
-      setMobileNavigationOpen((current) => !current);
-      return;
-    }
-
-    setSidebarCollapsed((current) => !current);
+  function toggleCompact() {
+    const next = !compact;
+    setPreference(next);
+    try { localStorage.setItem(preferenceKey, String(next)); } catch { /* Optional preference. */ }
   }
-
-  function closeMobileNavigation() {
-    setMobileNavigationOpen(false);
-  }
-
-  const shellClasses = [
-    "app-shell",
-    `page-${pageKey}`,
-    sidebarCollapsed ? "nav-collapsed" : "nav-expanded",
-    mobileNavigation ? "nav-mobile" : "nav-desktop",
-    mobileNavigationOpen ? "nav-mobile-open" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
 
   return (
-    <div className={shellClasses}>
-      <button
-        type="button"
-        className="navigation-backdrop"
-        aria-label="Close navigation"
-        aria-hidden={!mobileNavigationOpen}
-        tabIndex={mobileNavigationOpen ? 0 : -1}
-        onClick={closeMobileNavigation}
-      />
-
-      <Sidebar
-        apiStatus={apiStatus}
-        engineStatus={engineStatus}
-        collapsed={sidebarCollapsed}
-        mobileOpen={mobileNavigationOpen}
-        isMobile={mobileNavigation}
-        onToggleCollapse={toggleSidebar}
-        onClose={closeMobileNavigation}
-        onNavigate={closeMobileNavigation}
-      />
-
-      <div className="main-shell">
-        <Topbar
-          apiStatus={apiStatus}
-          engineStatus={engineStatus}
-          lastUpdated={lastUpdated}
-          pageKey={pageKey}
-          onOpenNavigation={() => setMobileNavigationOpen(true)}
-          navigationOpen={mobileNavigationOpen}
-        />
-
-        <main className="dashboard">{children}</main>
+    <div data-workspace data-appearance={appearance} data-theme={effectiveAppearance} className={`ws-shell page-${route.id}${compact ? " ws-compact" : ""}`}>
+      {mobileOpen && <div className="ws-backdrop" aria-hidden="true" onClick={() => setOpenAt(null)} />}
+      <Sidebar drawer={drawer} compact={compact} isMobile={isMobile} mobileOpen={mobileOpen}
+        onClose={() => setOpenAt(null)} onToggleCollapse={toggleCompact} />
+      <div className="ws-main" inert={mobileOpen || undefined}>
+        <Topbar apiStatus={apiStatus} engineStatus={engineStatus} sourceProfile={sourceProfile} cameraHealth={cameraHealth} lastUpdated={lastUpdated}
+          route={route} menu={menu} navigationOpen={mobileOpen} onOpenNavigation={() => setOpenAt(key)} />
+        <main className="ws-content dashboard"><AppearanceContext.Provider value={{ appearance, effectiveAppearance, updateAppearance, appearanceSaved }}>
+          {children}
+        </AppearanceContext.Provider></main>
       </div>
     </div>
   );
